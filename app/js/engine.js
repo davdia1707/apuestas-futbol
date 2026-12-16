@@ -285,7 +285,7 @@ export function comboInfo(legs) {
   return { odds, prob, ev: expectedValue(prob, 0, odds) };
 }
 
-export async function addCombo(legs, stake) {
+export async function addCombo(legs, stake, extra = {}) {
   const c = comboInfo(legs);
   const bet = {
     id: uid(), type: 'combo', createdAt: Date.now(), kickoff: Math.max(...legs.map(l => l.kickoff)), comp: 'Combinada',
@@ -293,6 +293,7 @@ export async function addCombo(legs, stake) {
     odds: Math.round(c.odds * 100) / 100, prob: c.prob, ev: c.ev, confidence: '—', stake, recommended: false,
     status: 'pendiente', placed: false, realStake: null, realOdds: null, profit: null,
     summary: 'Combinada manual. Ojo: el margen de la casa se multiplica en cada selección.',
+    ...extra,
   };
   state.bets.push(bet); await db.put('bets', bet);
   return bet;

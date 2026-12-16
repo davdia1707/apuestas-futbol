@@ -41,7 +41,7 @@ function card(f, isReco) {
   const hasES = Object.keys(state.odds[f.id]?.values || {}).length > 0;
   return `<a class="card match" href="#/partido/${encodeURIComponent(f.id)}">
     <div class="row small muted"><span class="badge">${esc(f.comp)}</span><span>${fmtDate(f.kickoff)}</span><span class="sp"></span>
-      ${isReco ? '<span class="badge good">★ Recomendada</span>' : ''}${f.importance?.level !== 'Normal' && f.importance ? `<span class="badge warn">${esc(f.importance.level)}</span>` : ''}</div>
+      ${isReco ? '<span class="badge good">★ Recomendada</span>' : ''}${f.importance?.level !== 'Normal' && f.importance ? `<span class="badge warn">Importancia ${esc(f.importance.level.toLowerCase())}</span>` : ''}</div>
     <div class="row" style="margin-top:6px"><span class="teams sp">${esc(f.homeName)} <span class="muted">vs</span> ${esc(f.awayName)}</span></div>
     ${h ? `<div class="row small" style="margin-top:4px"><span>1: <b>${pct(fp(h), 0)}</b></span><span>X: <b>${pct(fp(d), 0)}</b></span><span>2: <b>${pct(fp(a), 0)}</b></span><span class="sp"></span>
       ${f.hasSharp ? '<span class="badge info">Pinnacle</span>' : ''}${hasES ? '<span class="badge good">Cuotas ES</span>' : ''}</div>

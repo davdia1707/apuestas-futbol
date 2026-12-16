@@ -124,6 +124,32 @@ test('Nombres de equipos y OCR', () => {
   assert.equal(canonicalTeam('Atlético Madrid'), 'Ath Madrid');
   assert.equal(canonicalTeam('Athletic Club'), 'Ath Bilbao');
   assert.equal(canonicalTeam('Deportivo Alavés'), 'Alaves');
+});
+
+test('combinadas automáticas por nivel de riesgo', async () => {
+  const { suggestCombos, comboStake } = await import('../app/shared/combos.js');
+  const legs = [
+    { id: 'a|1', fixtureId: 'a', prob: 0.85, odds: 1.22 },
+    { id: 'a|2', fixtureId: 'a', prob: 0.80, odds: 1.30 },
+    { id: 'b|1', fixtureId: 'b', prob: 0.80, odds: 1.30 },
+    { id: 'c|1', fixtureId: 'c', prob: 0.60, odds: 1.70 },
+    { id: 'd|1', fixtureId: 'd', prob: 0.55, odds: 1.85 },
+    { id: 'e|1', fixtureId: 'e', prob: 0.50, odds: 1.95 },
+  ];
+  const out = suggestCombos(legs);
+  assert.equal(out.length, 3);
+  for (const { tier, combo } of out) {
+    if (!combo) continue;
+    assert.ok(combo.prob >= tier.min && combo.prob < tier.max, `${tier.id} fuera de su intervalo`);
+    assert.equal(new Set(combo.legs.map(l => l.fixtureId)).size, combo.legs.length, 'no repite partido');
+    assert.ok(combo.legs.length >= 2 && combo.legs.length <= 4);
+  }
+  assert.ok(out[0].combo, 'hay combinada de riesgo bajo');
+  assert.equal(comboStake({ ev: -0.05, odds: 2 }, 500), 0);
+  assert.equal(comboStake({ ev: 0.5, odds: 3 }, 500), 5); // tope del 1 %
+});
+
+test('nombres de equipos de Copa y OCR', () => {
   const known = new Set(['Real Madrid', 'Santander', 'La Coruna', 'Sociedad']);
   assert.equal(canonicalTeam('Real Ávila', known), 'Real Ávila'); // no confundir con el Real Madrid
   assert.equal(canonicalTeam('Real Racing Club de Santander', known), 'Santander');

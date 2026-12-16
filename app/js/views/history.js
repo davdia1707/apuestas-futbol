@@ -58,7 +58,7 @@ export function renderHistory(view) {
 function betCard(b) {
   const clvPin = b.closingOdds ? b.odds / b.closingOdds - 1 : null;
   return `<div class="card">
-    <div class="row small muted"><span>${fmtDate(b.kickoff)}</span><span class="badge">${esc(b.comp)}</span>${b.recommended ? '' : '<span class="badge warn">manual</span>'}<span class="sp"></span>${statusBadge(b.status)}${b.w === 0.5 || b.l === 0.5 ? '<span class="badge">½</span>' : ''}</div>
+    <div class="row small muted"><span>${fmtDate(b.kickoff)}</span><span class="badge">${esc(b.comp)}</span>${b.recommended ? '' : b.auto ? '<span class="badge info">automática</span>' : '<span class="badge warn">manual</span>'}<span class="sp"></span>${statusBadge(b.status)}${b.w === 0.5 || b.l === 0.5 ? '<span class="badge">½</span>' : ''}</div>
     <div style="margin-top:4px"><b>${esc(b.match)}</b></div>
     <div class="row small"><span>${esc(b.label)} @${num(b.odds)}</span><span class="sp"></span>${b.result ? `<span>Resultado ${esc(b.result)}</span>` : ''}</div>
     <div class="row small muted wrap">Prob. ${pct(b.prob, 0)} · EV ${spct(b.ev)} · stake sugerido ${eur(b.stake)}${b.profit != null ? ` · <span class="${cls(b.profit)}">${seur(b.profit)}</span>` : ''}${clvPin != null ? ` · CLV ${spct(clvPin)}` : ''}</div>

@@ -2,6 +2,7 @@ import { state, loadAll } from './engine.js';
 import { fmtDate, toast } from './ui.js';
 import { renderMatches, renderMatch } from './views/matches.js';
 import { renderReco } from './views/reco.js';
+import { renderCombos } from './views/combos.js';
 import { renderHistory, renderStats, renderBacktest } from './views/history.js';
 import { renderSettings } from './views/settings.js';
 import { notifyResolved } from './notify.js';
@@ -11,6 +12,7 @@ const view = document.getElementById('view');
 const routes = [
   [/^#\/partido\/(.+)$/, m => renderMatch(view, decodeURIComponent(m[1])), 'partidos'],
   [/^#\/recomendadas/, () => renderReco(view), 'recomendadas'],
+  [/^#\/combinadas/, () => renderCombos(view), 'combinadas'],
   [/^#\/historial/, () => renderHistory(view), 'historial'],
   [/^#\/estadisticas/, () => renderStats(view), 'historial'],
   [/^#\/backtest/, () => renderBacktest(view), 'historial'],
