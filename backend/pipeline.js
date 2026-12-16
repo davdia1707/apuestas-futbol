@@ -117,7 +117,7 @@ async function main() {
   if (!af && ODDS_KEY_EARLY && !DEMO) {
     try {
       const oa = new OddsApi(ODDS_KEY_EARLY, { markets: process.env.ODDS_MARKETS || 'h2h,totals' });
-      const refreshH = Number(process.env.ODDS_REFRESH_HOURS || 12);
+      const refreshH = Number(process.env.ODDS_REFRESH_HOURS || 24);
       state.oaEvents ||= {};
       for (const [comp, sport] of Object.entries(SPORTS)) {
         const cached = state.oaEvents[sport];
@@ -209,7 +209,7 @@ async function main() {
   const ODDS_KEY = process.env.ODDS_API_KEY;
   if (ODDS_KEY) {
     const oa = new OddsApi(ODDS_KEY, { markets: process.env.ODDS_MARKETS || 'h2h,totals' });
-    const refreshH = Number(process.env.ODDS_REFRESH_HOURS || 12);
+    const refreshH = Number(process.env.ODDS_REFRESH_HOURS || 24);
     const byComp = new Map();
     for (const f of upcoming) if (f.kickoff > now && f.kickoff < now + 72 * H) { if (!byComp.has(f.comp)) byComp.set(f.comp, []); byComp.get(f.comp).push(f); }
     for (const [comp, list] of byComp) {
