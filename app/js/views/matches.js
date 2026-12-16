@@ -1,5 +1,5 @@
 import { state, fixtureById, evaluate, marketOddsFor, setOdds, finalProb, effectiveConfidence, recommendations } from '../engine.js';
-import { esc, pct, spct, num, fmtDate, fmtDay, confBadge, formStrip, toast } from '../ui.js';
+import { esc, pct, num, fmtDate, fmtDay, formStrip, toast, friendly, valueTag, compIcon } from '../ui.js';
 import { allMarkets, selectionInfo } from '../../shared/markets.js';
 import { parseOdds } from '../../shared/odds.js';
 import { readOddsFromImage } from '../ocr.js';
@@ -9,7 +9,7 @@ let filter = { when: 'semana', comp: 'todas' };
 function banners() {
   const out = [];
   if (state.error) out.push(`<div class="banner warn">${esc(state.error)}</div>`);
-  if (state.meta?.demo) out.push('<div class="banner bad"><b>MODO DEMO.</b> Son partidos reales ya jugados con la fecha cambiada, solo para probar la app. No apuestes con esto.</div>');
+  if (state.meta?.demo) out.push('<div class="banner bad"><b>MODO DEMO</b></div>');
   return out.join('');
 }
 
@@ -30,28 +30,27 @@ export function renderMatches(view) {
   view.innerHTML = `${banners()}
     <div class="chips">${chip('when', 'hoy', 'Hoy')}${chip('when', 'manana', 'Mañana')}${chip('when', 'semana', 'Esta semana')}${chip('when', 'todos', 'Todos')}</div>
     <div class="chips">${chip('comp', 'todas', 'Todas')}${comps.map(c => chip('comp', c, c)).join('')}</div>
-    ${list.length ? list.map(f => card(f, recoIds.has(f.id))).join('') : `<div class="empty"><div class="big">No hay partidos en este filtro</div>${state.fixtures.length ? 'Prueba con «Todos».' : 'El calendario aún no está publicado o el pipeline no se ha ejecutado.'}</div>`}`;
+    ${list.length ? list.map(f => card(f, recoIds.has(f.id))).join('') : `<div class="empty"><div class="big">No hay partidos</div>${state.fixtures.length ? 'Prueba con «Todos».' : ''}</div>`}`;
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter[b.dataset.f] = b.dataset.v; renderMatches(view); });
 }
 
 function card(f, isReco) {
   const p = k => f.selections.find(s => s.k === k);
   const h = p('1X2:H'), d = p('1X2:D'), a = p('1X2:A');
-  const fp = s => s ? finalProb(s).prob : null;
-  const hasES = Object.keys(state.odds[f.id]?.values || {}).length > 0;
-  return `<a class="card match" href="#/partido/${encodeURIComponent(f.id)}">
-    <div class="row small muted"><span class="badge">${esc(f.comp)}</span><span>${fmtDate(f.kickoff)}</span><span class="sp"></span>
-      ${isReco ? '<span class="badge good">★ Recomendada</span>' : ''}${f.importance?.level !== 'Normal' && f.importance ? `<span class="badge warn">Importancia ${esc(f.importance.level.toLowerCase())}</span>` : ''}</div>
-    <div class="row" style="margin-top:6px"><span class="teams sp">${esc(f.homeName)} <span class="muted">vs</span> ${esc(f.awayName)}</span></div>
-    ${h ? `<div class="row small" style="margin-top:4px"><span>1: <b>${pct(fp(h), 0)}</b></span><span>X: <b>${pct(fp(d), 0)}</b></span><span>2: <b>${pct(fp(a), 0)}</b></span><span class="sp"></span>
-      ${f.hasSharp ? '<span class="badge info">Pinnacle</span>' : ''}${hasES ? '<span class="badge good">Cuotas ES</span>' : ''}</div>
-      <div class="probbar"><span style="width:${fp(h) * 100}%"></span><span style="width:${fp(d) * 100}%"></span><span style="width:${fp(a) * 100}%"></span></div>`
-      : `<div class="small muted" style="margin-top:4px">${esc(f.reason || 'Sin predicción')}</div>`}
+  const fp = s => s ? Math.round(finalProb(s).prob * 100) : null;
+  return `<a class="card mcard" href="#/partido/${encodeURIComponent(f.id)}">
+    <div class="meta"><span>${compIcon(f.comp)} ${esc(f.comp)}</span><span class="sp"></span>${isReco ? '<span class="val good">⭐ Valor</span>' : ''}<span>${fmtDate(f.kickoff)}</span></div>
+    ${h ? `<div class="tline"><span>${esc(f.homeName)}</span><span class="p" style="color:var(--accent)">${fp(h)}%</span></div>
+      <div class="tline" style="margin-top:2px"><span>${esc(f.awayName)}</span><span class="p" style="color:var(--accent2)">${fp(a)}%</span></div>
+      <div class="probbar"><span style="width:${fp(h)}%"></span><span style="width:${fp(d)}%"></span><span style="width:${fp(a)}%"></span></div>
+      <div class="tiny muted" style="text-align:center;margin-top:3px">Empate ${fp(d)}%</div>`
+      : `<div class="tline"><span>${esc(f.homeName)}</span></div><div class="tline" style="margin-top:2px"><span>${esc(f.awayName)}</span></div><div class="tiny muted" style="margin-top:4px">Sin datos suficientes</div>`}
   </a>`;
 }
 
 // ------------------------- Ficha del partido -------------------------
 let ocrMarket = '1X2';
+const MAIN = ['1X2', 'DC', 'OU:2.5'];
 
 export function renderMatch(view, id) {
   const f = fixtureById(id);
@@ -65,37 +64,32 @@ export function renderMatch(view, id) {
     return (p > 0.2 && p < 0.8) || m.selections.some(x => vals[x.key] || f.selections.find(y => y.k === x.key)?.ref?.wfr);
   });
   const scrollY = window.scrollY;
+  const P = k => { const s = f.selections.find(x => x.k === k); return s ? finalProb(s).prob : null; };
+  const x3 = [['1X2:H', f.homeName], ['1X2:D', 'Empate'], ['1X2:A', f.awayName]].map(([k, l]) => ({ k, l, p: P(k) }));
+  const best = Math.max(...x3.map(x => x.p || 0));
   view.innerHTML = `${banners()}
-    <a href="#/partidos" class="small">← Partidos</a>
+    <a href="#/partidos" class="small" style="text-decoration:none">← Partidos</a>
     <div class="card" style="margin-top:8px">
-      <div class="row small muted"><span class="badge">${esc(f.comp)}</span><span>${fmtDate(f.kickoff)}</span>${f.round ? `<span>${esc(f.round)}</span>` : ''}</div>
-      <h3 style="margin-top:6px;font-size:18px">${esc(f.homeName)} vs ${esc(f.awayName)}</h3>
-      ${f.venue ? `<div class="small muted">${esc(f.venue)}</div>` : ''}
-      <div class="row wrap" style="margin-top:8px">${f.confidence ? confBadge(f.confidence) : ''}
-        ${f.mode === 'elo' ? '<span class="badge warn">Solo ELO (rival fuera de LaLiga/Segunda)</span>' : ''}
-        ${f.mode === 'market' ? '<span class="badge warn">Sin datos del rival: probabilidades de Pinnacle</span>' : ''}
-        ${f.hasSharp ? '<span class="badge info">Con referencia Pinnacle</span>' : '<span class="badge warn">Sin referencia Pinnacle</span>'}
-        ${f.importance ? `<span class="badge">Importancia: ${esc(f.importance.level)}${f.importance.why ? ' · ' + esc(f.importance.why) : ''}</span>` : ''}</div>
-      ${f.goals ? `<div class="grid2" style="margin-top:10px">
-        <div>Goles esperados: <b>${num(f.goals.lh)} – ${num(f.goals.la)}</b></div>
-        <div>Marcadores más probables: ${f.topScores.slice(0, 3).map(s => `${s.s} (${pct(s.p, 0)})`).join(', ')}</div>
-        ${f.eloInfo ? `<div>ELO (${esc(f.eloInfo.scale)}): ${f.eloInfo.home} vs ${f.eloInfo.away}</div>` : ''}
-        <div>Descanso: ${f.rest?.home ?? '—'} / ${f.rest?.away ?? '—'} días</div></div>` : `<div class="banner warn" style="margin-top:8px">${esc(f.reason || '')}</div>`}
-      ${f.notes?.length ? `<div class="small muted" style="margin-top:6px">Ajustes aplicados: ${esc(f.notes.join('; '))}</div>` : ''}
-      ${f.rotation?.home || f.rotation?.away ? `<div class="small" style="margin-top:4px">⚠ Posibles rotaciones: ${[f.rotation.home && `${esc(f.homeName)} juega ${esc(f.rotation.home)} en ≤3 días`, f.rotation.away && `${esc(f.awayName)} juega ${esc(f.rotation.away)} en ≤3 días`].filter(Boolean).join('; ')}</div>` : ''}
+      <div class="meta row small muted"><span>${compIcon(f.comp)} ${esc(f.comp)}</span><span class="sp"></span><span>${fmtDate(f.kickoff)}</span></div>
+      <div class="teamsbig"><div class="tn">${esc(f.homeName)}</div><div class="vs">VS</div><div class="tn">${esc(f.awayName)}</div></div>
+      ${x3[0].p != null ? `<div class="x3">${x3.map(x => `<div class="${x.p === best ? 'top' : ''}"><div class="v">${Math.round(x.p * 100)}%</div><div class="l">${esc(x.k === '1X2:D' ? 'Empate' : 'Gana ' + x.l)}</div></div>`).join('')}</div>` : ''}
+      ${f.goals ? `<div class="x3" style="margin-top:6px">
+        <div><div class="v" style="font-size:16px">${f.topScores?.[0]?.s ?? '—'}</div><div class="l">Resultado más probable</div></div>
+        <div><div class="v" style="font-size:16px">${num(f.goals.lh + f.goals.la, 1)}</div><div class="l">Goles esperados</div></div>
+        <div><div class="v" style="font-size:16px">${{ alta: '●●●', media: '●●○', baja: '●○○' }[f.confidence] || '○○○'}</div><div class="l">Datos</div></div></div>`
+        : `<div class="small muted" style="margin-top:8px;text-align:center">${f.mode === 'market' ? 'Rival sin datos: probabilidades de Pinnacle' : 'Sin datos suficientes'}</div>`}
+      ${f.rotation?.home || f.rotation?.away ? `<div class="small" style="margin-top:8px">🔄 Puede rotar: ${[f.rotation.home && esc(f.homeName), f.rotation.away && esc(f.awayName)].filter(Boolean).join(' y ')}</div>` : ''}
     </div>
 
     ${f.selections.length ? `<div class="card">
-      <h3>Cuotas de Winamax España</h3>
-      <div class="small muted">Escribe la cuota que ves en Winamax ES (o usa una captura). La app calcula al momento el EV y si cumple los criterios. ${started ? '<b>El partido ya ha empezado: no se guardan recomendaciones.</b>' : ''}</div>
-      <div class="row wrap" style="margin:8px 0">
-        <select id="ocrMarket">${[...markets, ...ahMarkets].map(m => `<option value="${esc(m.market)}" ${m.market === ocrMarket ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
-        <label class="btn sec small">📷 Leer captura<input type="file" accept="image/*" id="ocrFile" hidden></label>
-        <span id="ocrStatus" class="small muted"></span>
-      </div>
-      ${markets.map(m => marketTable(f, m, vals)).join('')}
-      <details><summary>Hándicap asiático (${ahMarkets.length} líneas)</summary>${ahMarkets.map(m => marketTable(f, m, vals)).join('')}</details>
-      <div class="tiny muted">Final = ${Math.round(state.settings.marketBlend * 100)} % Pinnacle sin margen + ${Math.round((1 - state.settings.marketBlend) * 100)} % modelo (si hay Pinnacle). Justa = 1 / prob. final. Ref.: Winamax FR / Pinnacle.</div>
+      <div class="row"><h3 class="sp" style="margin:0">💰 Apuestas</h3>
+        <label class="btn sec small">📷 Captura<input type="file" accept="image/*" id="ocrFile" hidden></label></div>
+      <div class="row small muted" style="margin-top:6px"><span>Leer:</span><select id="ocrMarket" style="flex:1">${[...markets, ...ahMarkets].map(m => `<option value="${esc(m.market)}" ${m.market === ocrMarket ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
+      <div id="ocrStatus" class="small muted"></div>
+      <div class="mrow h"><span>Apuesta</span><span>Prob.</span><span>Mínima</span><span>Winamax</span></div>
+      ${markets.filter(m => MAIN.includes(m.market)).map(m => marketTable(f, m, vals)).join('')}
+      <details><summary class="small">Más apuestas</summary>${markets.filter(m => !MAIN.includes(m.market)).map(m => marketTable(f, m, vals)).join('')}${ahMarkets.map(m => marketTable(f, m, vals)).join('')}</details>
+      <div class="tiny muted">Escribe la cuota de Winamax para ver si tiene valor. «Mínima» = cuota a partir de la cual merece la pena.</div>
     </div>` : ''}
 
     ${formBlock(f)}
@@ -139,17 +133,16 @@ function marketTable(f, m, vals) {
     if (!s) return '';
     const fp = finalProb(s);
     const v = vals[s.k];
-    let res = '<td></td><td></td>';
-    if (v) {
-      const e = evaluate(f, s, v, marketOddsFor(f.id, m.market));
-      const why = Object.entries(e.checks).filter(([, ok]) => !ok).map(([k]) => ({ prob: 'prob.', ev: 'EV', odds: 'cuota', confidence: 'confianza' }[k])).join(', ');
-      res = `<td class="${e.ev >= 0 ? 'ok' : 'no'}">${spct(e.ev)}</td><td title="${esc(why ? 'No cumple: ' + why : 'Cumple todos los criterios')}">${e.ok ? '✅' : `<span class="tiny muted">${esc(why)}</span>`}</td>`;
+    const odds = v || s.ref?.wfr;
+    let res = '';
+    if (odds) {
+      const e = evaluate(f, s, odds, v ? marketOddsFor(f.id, m.market) : null);
+      res = `<div class="res">${e.ok && v ? '<span class="val good">⭐ Recomendada</span> ' : ''}${valueTag(e.ev, state.settings.minEV)}${v ? '' : ' <span class="tiny muted">con Winamax FR ' + num(s.ref.wfr) + '</span>'}</div>`;
     }
-    const ref = [s.ref?.wfr && num(s.ref.wfr), s.ref?.pin && num(s.ref.pin)].filter(Boolean).join(' / ') || (s.ref?.b365 ? `B365 ${num(s.ref.b365)}` : '—');
-    return `<tr><td>${esc(sd.label)}</td><td>${pct(s.pm, 0)}</td><td>${s.ps != null ? pct(s.ps, 0) : '—'}</td><td><b>${pct(fp.prob, 1)}</b></td><td>${num(1 / fp.prob)}</td><td class="tiny">${ref}</td>
-      <td><input class="odds" inputmode="decimal" data-k="${esc(s.k)}" value="${v ? String(v).replace('.', ',') : ''}" placeholder="—"></td>${res}</tr>`;
+    return `<div class="mrow"><span>${esc(friendly(f, s.k))}</span><b>${Math.round(fp.prob * 100)}%</b><span>${num(1 / fp.prob)}</span>
+      <input class="odds" inputmode="decimal" data-k="${esc(s.k)}" value="${v ? String(v).replace('.', ',') : ''}" placeholder="${s.ref?.wfr ? num(s.ref.wfr) : '—'}">${res}</div>`;
   }).join('');
-  return `<div class="mk-title">${esc(m.label)}</div><div class="tscroll"><table class="otable"><tr><th></th><th>Modelo</th><th>Pinn.</th><th>Final</th><th>Justa</th><th>Ref.</th><th>Winamax ES</th><th>EV</th><th></th></tr>${rows}</table></div>`;
+  return `<div class="mk-title">${esc(m.label)}</div>${rows}`;
 }
 
 function avg(list, k) { const v = list.map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
@@ -166,29 +159,31 @@ function formBlock(f) {
       <tr><td>A favor</td><td>${num(avg(all, 'gf'), 1)}</td><td>${num(avg(all, 'xgf'), 2)}</td><td>${num(avg(all, 'sh'), 1)}</td><td>${num(avg(all, 'sot'), 1)}</td><td>${num(avg(all, 'co'), 1)}</td><td>${num(avg(all, 'ca'), 1)}</td></tr>
       <tr><td>En contra</td><td>${num(avg(all, 'ga'), 1)}</td><td>${num(avg(all, 'xga'), 2)}</td><td colspan="4"></td></tr></table></div>`;
   };
-  const st = s => s ? `${s.pos}º · ${s.pts} pts (${s.pj} PJ)` : '—';
-  return `<div class="card"><h3>Forma reciente (solo liga)</h3>
-    ${f.standing?.home || f.standing?.away ? `<div class="small muted" style="margin-bottom:6px">Clasificación: ${esc(f.homeName)} ${st(f.standing.home)} · ${esc(f.awayName)} ${st(f.standing.away)}</div>` : ''}
-    ${team(f.homeName, f.form.home)}${team(f.awayName, f.form.away)}
-    <div class="tiny muted">"xG aprox." se calcula a partir de tiros y tiros a puerta (football-data.co.uk no publica xG). Con API-Football se usa el xG real cuando está disponible.</div></div>`;
+  const st = s => s ? `${s.pos}º` : '';
+  const strip = (name, fm, s) => `<div class="row" style="padding:6px 0"><b class="sp">${esc(name)} <span class="muted small">${st(s)}</span></b>${formStrip((fm.all || []).slice(0, 5))}</div>`;
+  return `<div class="card"><h3>📈 Últimos 5 partidos</h3>
+    ${strip(f.homeName, f.form.home, f.standing?.home)}${strip(f.awayName, f.form.away, f.standing?.away)}
+    <div class="tiny muted">V = victoria · E = empate · D = derrota</div>
+    <details style="margin:6px 0 0"><summary class="small">Estadísticas</summary>${team(f.homeName, f.form.home)}${team(f.awayName, f.form.away)}</details></div>`;
 }
 
 function h2hBlock(f) {
-  if (!f.h2h?.length) return '<div class="card"><h3>Enfrentamientos directos</h3><div class="small muted">Sin enfrentamientos en liga en los datos disponibles.</div></div>';
-  return `<div class="card"><h3>Enfrentamientos directos (liga)</h3><table>${f.h2h.map(m => `<tr><td>${fmtDay(m.d)}</td><td>${esc(m.home)}</td><td style="text-align:center"><b>${m.hg}-${m.ag}</b></td><td>${esc(m.away)}</td></tr>`).join('')}</table></div>`;
+  if (!f.h2h?.length) return '';
+  return `<div class="card"><h3>⚔️ Entre ellos</h3><table>${f.h2h.slice(0, 5).map(m => `<tr><td class="small muted">${fmtDay(m.d)}</td><td>${esc(m.home)}</td><td style="text-align:center"><b>${m.hg}-${m.ag}</b></td><td>${esc(m.away)}</td></tr>`).join('')}</table></div>`;
 }
 
 function injuriesBlock(f) {
-  const inj = f.injuries;
-  const list = l => l?.length ? l.map(i => `<div class="small">${/Questionable/i.test(i.type) ? '❓' : '❌'} ${esc(i.player)} <span class="muted">${esc(i.reason || '')}</span></div>`).join('') : '<div class="small muted">Ninguna registrada</div>';
-  const lu = f.lineups;
-  return `<div class="card"><h3>Bajas y alineaciones</h3>
-    ${!inj?.fetched ? '<div class="small muted">No consultadas (requiere API-Football; se consultan en las 48 h previas).</div>' : `<div class="grid2"><div><b>${esc(f.homeName)}</b>${list(inj.home)}</div><div><b>${esc(f.awayName)}</b>${list(inj.away)}</div></div>`}
-    ${lu ? `<div class="grid2" style="margin-top:8px"><div><b>XI ${esc(lu.home?.formation || '')}</b><div class="tiny">${esc((lu.home?.xi || []).join(', '))}</div></div><div><b>XI ${esc(lu.away?.formation || '')}</b><div class="tiny">${esc((lu.away?.xi || []).join(', '))}</div></div></div>` : '<div class="tiny muted" style="margin-top:6px">Alineación oficial: se publica ~40-60 min antes. No hay fuente fiable de alineaciones probables.</div>'}
+  const inj = f.injuries, lu = f.lineups;
+  if (!inj?.fetched && !lu) return '';
+  const list = l => l?.length ? l.map(i => `<div class="small">${/Questionable/i.test(i.type) ? '❓' : '❌'} ${esc(i.player)}</div>`).join('') : '<div class="small muted">Ninguna</div>';
+  return `<div class="card"><h3>🚑 Bajas</h3>
+    ${inj?.fetched ? `<div class="grid2"><div><b>${esc(f.homeName)}</b>${list(inj.home)}</div><div><b>${esc(f.awayName)}</b>${list(inj.away)}</div></div>` : ''}
+    ${lu ? `<div class="grid2" style="margin-top:8px"><div><b>XI ${esc(lu.home?.formation || '')}</b><div class="tiny">${esc((lu.home?.xi || []).join(', '))}</div></div><div><b>XI ${esc(lu.away?.formation || '')}</b><div class="tiny">${esc((lu.away?.xi || []).join(', '))}</div></div></div>` : ''}
   </div>`;
 }
 
 function refBlock(f) {
   const r = f.referee;
-  return `<div class="card"><h3>Árbitro</h3>${r ? `<div>${esc(r.name)}</div>${r.matches ? `<div class="small muted">${r.matches} partidos registrados · ${num(r.cardsAvg, 1)} tarjetas/partido · ${num(r.pensAvg, 2)} penaltis/partido</div>` : '<div class="small muted">Sin estadísticas aún (se acumulan con los partidos que procesa la app).</div>'}` : '<div class="small muted">No disponible (lo da API-Football cuando se designa).</div>'}</div>`;
+  if (!r) return '';
+  return `<div class="card"><h3>🟨 Árbitro: ${esc(r.name)}</h3>${r.matches ? `<div class="small muted">${num(r.cardsAvg, 1)} tarjetas y ${num(r.pensAvg, 2)} penaltis por partido</div>` : ''}</div>`;
 }

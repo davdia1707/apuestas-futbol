@@ -46,3 +46,34 @@ export function download(filename, text, type = 'text/csv;charset=utf-8') {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// ---------- Componentes visuales ----------
+const line = l => String(Math.abs(l)).replace('.', ',');
+// Nombre de la apuesta en lenguaje sencillo: "Gana Barcelona", "Más de 2,5 goles"...
+export function friendly(fx, key) {
+  const H = fx?.homeName || 'Local', A = fx?.awayName || 'Visitante';
+  const p = key.split(':');
+  if (p[0] === '1X2') return p[1] === 'H' ? `Gana ${H}` : p[1] === 'A' ? `Gana ${A}` : 'Empate';
+  if (p[0] === 'DC') return p[1] === '1X' ? `${H} no pierde` : p[1] === 'X2' ? `${A} no pierde` : 'No hay empate';
+  if (p[0] === 'OU') return `${p[2] === 'O' ? 'Más' : 'Menos'} de ${line(Number(p[1]))} goles`;
+  if (p[0] === 'BTTS') return p[1] === 'Y' ? 'Marcan los dos' : 'No marcan los dos';
+  if (p[0] === 'AH') { const l = Number(p[1]); return `${p[2] === 'H' ? H : A} ${l > 0 ? '+' : l < 0 ? '−' : ''}${line(l)} (hándicap)`; }
+  return key;
+}
+
+// Etiqueta de valor: 🟢 Buena / 🟡 Justa / 🔴 Mala
+export function valueTag(ev, minEV = 0.03, showPct = true, justFloor = -0.04) {
+  if (ev == null || !Number.isFinite(ev)) return '<span class="val none">sin cuota</span>';
+  const p = showPct ? ` ${spct(ev, 0)}` : '';
+  if (ev >= minEV) return `<span class="val good">▲ Buena${p}</span>`;
+  if (ev > justFloor) return `<span class="val ok">● Justa${p}</span>`;
+  return `<span class="val bad">▼ Mala${p}</span>`;
+}
+
+export function ring(prob, size = '') {
+  const p = Math.round((prob || 0) * 100);
+  const c = p >= 70 ? 'var(--good)' : p >= 45 ? 'var(--accent2)' : p >= 25 ? 'var(--warn)' : 'var(--bad)';
+  return `<div class="ring ${size}" style="--p:${p};--c:${c}"><b>${p}%</b></div>`;
+}
+
+export const compIcon = c => /Champions/.test(c) ? '⭐' : /Copa/.test(c) ? '🏆' : '⚽';

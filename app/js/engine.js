@@ -292,7 +292,7 @@ export async function addCombo(legs, stake, extra = {}) {
     match: legs.map(l => l.match).join(' + '), selKey: 'COMBO', label: `Combinada de ${legs.length}`, legs,
     odds: Math.round(c.odds * 100) / 100, prob: c.prob, ev: c.ev, confidence: '—', stake, recommended: false,
     status: 'pendiente', placed: false, realStake: null, realOdds: null, profit: null,
-    summary: 'Combinada manual. Ojo: el margen de la casa se multiplica en cada selección.',
+    summary: 'Combinada propia.',
     ...extra,
   };
   state.bets.push(bet); await db.put('bets', bet);
