@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión (app y últimos datos) y recibe notificaciones push.
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/engine.js', 'js/db.js', 'js/ui.js', 'js/charts.js', 'js/ocr.js', 'js/notify.js',
