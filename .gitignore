@@ -3,3 +3,4 @@ backend/cache/
 backend/state/state-demo.json
 .env
 *.log
+.claude/
