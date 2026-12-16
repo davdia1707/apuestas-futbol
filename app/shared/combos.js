@@ -41,27 +41,36 @@ export function suggestCombos(allLegs, opts = {}) {
   const pool = allLegs
     .filter(l => l.prob >= o.minLegProb && l.odds >= o.minLegOdds && l.prob * l.odds - 1 >= o.minLegEV)
     .sort((a, b) => (b.prob * b.odds) - (a.prob * a.odds));
-  const used = new Set();
-  const out = [];
-  for (const tier of tiers) {
-    const find = exclude => {
-      let best = null;
-      const legs = pool.filter(l => !exclude.has(l.id));
-      const cand = legs.slice(0, o.poolSize);
-      for (let k = o.minLegs; k <= o.maxLegs; k++) {
-        for (const combo of choose(cand, k)) {
-          if (new Set(combo.map(l => l.fixtureId)).size !== combo.length) continue;
-          const c = comboStats(combo);
-          if (c.prob < tier.min || c.prob >= tier.max) continue;
-          if (!best || c.ev > best.ev + 1e-9 || (Math.abs(c.ev - best.ev) < 1e-9 && c.prob > best.prob)) best = { ...c, legs: [...combo] };
-        }
-      }
-      return best;
-    };
-    // Primero sin repetir selecciones de otros niveles; si no hay, se permite repetir.
-    const best = find(used) || find(new Set());
-    if (best) best.legs.forEach(l => used.add(l.id));
-    out.push({ tier, combo: best });
+  const cand = pool.slice(0, o.poolSize);
+  const byTier = tiers.map(() => []);
+  for (let k = o.minLegs; k <= o.maxLegs; k++) {
+    for (const combo of choose(cand, k)) {
+      if (new Set(combo.map(l => l.fixtureId)).size !== combo.length) continue;
+      const c = comboStats(combo);
+      const t = tiers.findIndex(t => c.prob >= t.min && c.prob < t.max);
+      if (t >= 0) byTier[t].push({ ...c, legs: [...combo] });
+    }
   }
-  return out;
+  const top = o.perTier ?? 3;
+  return tiers.map((tier, i) => {
+    // De mayor a menor EV (las que más compensan primero); a igual EV, la más probable.
+    const list = byTier[i].sort((a, b) => (b.ev - a.ev) || (b.prob - a.prob));
+    const picked = [];
+    for (const c of list) {
+      if (picked.length >= top) break;
+      // Las alternativas deben ser distintas: comparten como mucho la mitad de las selecciones.
+      const ids = new Set(c.legs.map(l => l.id));
+      const tooSimilar = picked.some(p => p.legs.filter(l => ids.has(l.id)).length > Math.min(p.legs.length, c.legs.length) / 2);
+      if (!tooSimilar) picked.push(c);
+    }
+    return { tier, combo: picked[0] || null, combos: picked };
+  });
+}
+
+// Etiqueta comprensible del EV de una combinada (casi todas son negativas por el margen).
+export function comboVerdict(ev) {
+  if (ev >= 0) return { cls: 'good', text: 'Compensa', detail: 'la cuota es mayor que la justa' };
+  if (ev > -0.05) return { cls: 'info', text: 'Casi justa', detail: 'de lo mejor que vas a encontrar en combinadas' };
+  if (ev > -0.10) return { cls: 'warn', text: 'Normal', detail: 'lo típico en una combinada' };
+  return { cls: 'bad', text: 'Cara', detail: 'la casa se queda mucho' };
 }

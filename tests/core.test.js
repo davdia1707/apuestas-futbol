@@ -145,6 +145,7 @@ test('combinadas automáticas por nivel de riesgo', async () => {
     assert.ok(combo.legs.length >= 2 && combo.legs.length <= 4);
   }
   assert.ok(out[0].combo, 'hay combinada de riesgo bajo');
+  for (const t of out) for (let i = 1; i < t.combos.length; i++) assert.ok(t.combos[i - 1].ev >= t.combos[i].ev, 'ordenadas por EV');
   assert.equal(comboStake({ ev: -0.05, odds: 2 }, 500), 0);
   assert.equal(comboStake({ ev: 0.5, odds: 3 }, 500), 5); // tope del 1 %
 });
