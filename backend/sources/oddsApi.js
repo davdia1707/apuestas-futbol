@@ -6,11 +6,8 @@ const BASE = 'https://api.the-odds-api.com/v4';
 
 export const SPORTS = {
   'LaLiga': 'soccer_spain_la_liga',
-  'Segunda': 'soccer_spain_segunda_division',
-  'Copa del Rey': 'soccer_spain_copa_del_rey',
   'Champions League': 'soccer_uefa_champs_league',
-  'Europa League': 'soccer_uefa_europa_league',
-  'Conference League': 'soccer_uefa_europa_conference_league',
+  'Copa del Rey': 'soccer_spain_copa_del_rey',
 };
 
 export class OddsApi {

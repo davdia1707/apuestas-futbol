@@ -103,19 +103,19 @@ async function main() {
   }
   if (!fixtures.length && !DEMO) {
     try {
-      const up = await loadUpcomingFixtures();
+      const up = await loadUpcomingFixtures(['SP1']);
       fixtures = up.map(m => ({
         id: `fd_${m.div}_${new Date(m.date).toISOString().slice(0, 10)}_${m.home}_${m.away}`.replace(/\s+/g, '-'),
         source: 'fd', comp: COMP[m.div], div: m.div, kickoff: m.date, home: m.home, away: m.away, homeName: m.home, awayName: m.away,
         neutral: false, knockout: false, final: false, refOdds: { bet365: m.odds.b365, avg: m.odds.avg },
       }));
       sources.fixturesCsv = { ok: true, fixtures: fixtures.length };
-      if (!af) warnings.push('Modo básico: sin API_FOOTBALL_KEY solo hay LaLiga y Segunda (sin Copa ni Europa, sin lesiones ni alineaciones).');
+      if (!af) warnings.push('Modo básico: sin API_FOOTBALL_KEY solo hay LaLiga (sin Champions ni Copa, sin lesiones ni alineaciones).');
     } catch (e) { warnings.push(`Calendario football-data.co.uk: ${e.message}`); }
   }
   // MODO DEMO: partidos reales recientes con la fecha movida a los próximos días (para probar la app)
   if (DEMO) {
-    const played = hist.filter(m => m.hg != null).slice(-14);
+    const played = hist.filter(m => m.hg != null && m.div === 'SP1').slice(-10);
     fixtures = played.map((m, i) => {
       const id = `demo_${i}_${m.home}_${m.away}`.replace(/\s+/g, '-');
       const kickoff = now + (3 + i * 7) * H;
@@ -209,8 +209,8 @@ async function main() {
     const ctx = {
       homeMissing: missH.length, awayMissing: missA.length,
       homeRest: lastH ? (f.kickoff - lastH) / DAY : null, awayRest: lastA ? (f.kickoff - lastA) / DAY : null,
-      homeRotation: !!(nH && nH.comp !== f.comp && (nH.kickoff - f.kickoff) < 3.5 * DAY && /Champions|Europa|Conference/.test(nH.comp)),
-      awayRotation: !!(nA && nA.comp !== f.comp && (nA.kickoff - f.kickoff) < 3.5 * DAY && /Champions|Europa|Conference/.test(nA.comp)),
+      homeRotation: !!(nH && nH.comp !== f.comp && (nH.kickoff - f.kickoff) < 3.5 * DAY && /Champions|Copa/.test(nH.comp)),
+      awayRotation: !!(nA && nA.comp !== f.comp && (nA.kickoff - f.kickoff) < 3.5 * DAY && /Champions|Copa/.test(nA.comp)),
     };
     let pred = null, mode = 'none', eloInfo = null;
     const m = { id: f.id, home: f.home, away: f.away, neutral: f.neutral };
@@ -264,7 +264,7 @@ async function main() {
       goals: pred ? { lh: r4(pred.goals.lh), la: r4(pred.goals.la) } : null,
       topScores: pred ? topScores(pred.matrix) : [],
       notes: pred?.notes || [],
-      reason: !pred ? 'Sin datos suficientes de uno de los equipos (no está en LaLiga/Segunda ni en ClubElo).' : null,
+      reason: !pred ? 'Sin datos suficientes de uno de los equipos (no está en LaLiga/Segunda ni en ClubElo; pasa con equipos modestos en Copa).' : null,
       selections,
       hasSharp: Object.keys(pin).length > 0, hasWinamaxFr: Object.keys(wfr).length > 0,
       oddsTime: state.oddsSnapshots[f.id]?.t || null,

@@ -62,7 +62,7 @@ async function main() {
   const years = []; for (let y = firstData; y <= lastData; y++) years.push(y);
   const matches = await loadSeasons(['SP1', 'SP2'], years);
   const elo = runElo(matches);
-  const test = matches.filter(m => testSeasons.includes(m.season) && m.hg != null);
+  const test = matches.filter(m => testSeasons.includes(m.season) && m.hg != null && m.div === 'SP1'); // Segunda solo se usa para entrenar
   console.log(`${matches.length} partidos cargados; ${test.length} en las temporadas de prueba.`);
 
   const variants = {
@@ -216,7 +216,7 @@ async function main() {
   const out = {
     generatedAt: new Date().toISOString(),
     testSeasons: testSeasons.map(y => `${y}/${String(y + 1).slice(2)}`),
-    competitions: ['LaLiga', 'Segunda'],
+    competitions: ['LaLiga'],
     settings,
     oddsSource: 'Bet365 (cuotas de apertura de football-data.co.uk) como sustituto de Winamax',
     closingSource: 'Cierre de Pinnacle (hasta mediados de 2025/26) y cierre de Bet365',
@@ -242,7 +242,7 @@ async function main() {
   const L = s => { lines.push(s); console.log(s); };
   L(`# Resultados del backtest (${out.testSeasons.join(', ')})`);
   L('');
-  L(`Generado: ${out.generatedAt}. Competiciones: LaLiga y Segunda. Mercados: ${out.markets.join(', ')}.`);
+  L(`Generado: ${out.generatedAt}. Competición: LaLiga (Segunda solo se usa para entrenar el modelo). Mercados: ${out.markets.join(', ')}.`);
   L(`Cuotas de apuesta: ${out.oddsSource}. Bankroll inicial: ${settings.bankroll} €.`);
   L(`Criterios: prob. ≥ ${pct(settings.minProb)}, EV ≥ ${pct(settings.minEV)}, cuota ≥ ${settings.minOdds}, confianza ≥ ${settings.minConfidence}, ¼ Kelly con máx. 3 %, una apuesta por partido.`);
   L('');

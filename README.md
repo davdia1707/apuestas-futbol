@@ -1,8 +1,8 @@
 # Apuestas de valor — fútbol español
 
-App para el móvil (PWA) que analiza partidos de equipos españoles, compara la probabilidad estimada con las cuotas de Winamax España, solo recomienda apuestas que cumplan **todos** tus criterios y lleva el historial de aciertos y fallos.
+App para el móvil (PWA) que analiza partidos de **LaLiga, Champions League (equipos españoles) y Copa del Rey**, compara la probabilidad estimada con las cuotas de Winamax España, solo recomienda apuestas que cumplan **todos** tus criterios y lleva el historial de aciertos y fallos.
 
-> **Léelo antes de apostar.** El backtest (ver [BACKTEST.md](BACKTEST.md) o la pestaña *Historial → Backtest*) muestra que **el modelo estadístico por sí solo pierde dinero** frente a las casas (yield −8,5 % en 3 temporadas). Por eso, por defecto, la probabilidad final se apoya en Pinnacle (la casa más precisa) y el modelo solo la corrige. Con esa configuración salen **muy pocas** recomendaciones, y casi todos los días verás «Hoy no hay apuestas recomendadas». Es lo esperado. Ningún modelo garantiza beneficios.
+> **Léelo antes de apostar.** El backtest (ver [BACKTEST.md](BACKTEST.md) o la pestaña *Historial → Backtest*) muestra que **el modelo estadístico por sí solo pierde dinero** frente a las casas (en LaLiga, yield −11,9 % en 3 temporadas). Por eso, por defecto, la probabilidad final se apoya en Pinnacle (la casa más precisa) y el modelo solo la corrige. Con esa configuración salen **muy pocas** recomendaciones, y casi todos los días verás «Hoy no hay apuestas recomendadas». Es lo esperado. Ningún modelo garantiza beneficios.
 
 ---
 
@@ -32,7 +32,7 @@ Deben salir 10 pruebas en verde (`pass 10`).
 ```powershell
 npm run backtest
 ```
-Descarga 7 temporadas de LaLiga y Segunda y simula 2023/24, 2024/25 y 2025/26. Tarda menos de un minuto. El resumen queda en `BACKTEST.md`.
+Descarga 7 temporadas de LaLiga y Segunda (Segunda solo para entrenar el modelo) y simula los partidos de LaLiga de 2023/24, 2024/25 y 2025/26. Tarda menos de un minuto. El resumen queda en `BACKTEST.md`.
 
 ```powershell
 npm run demo
@@ -75,7 +75,7 @@ Después pulsa ↻ en la app.
    - **Settings → Actions → General → Workflow permissions: Read and write permissions** → Save.
 5. Ve a la pestaña **Actions → «Actualizar datos y publicar la app» → Run workflow**. Al terminar (unos 2 minutos), la app estará en `https://TU_USUARIO.github.io/apuestas-futbol/`.
 
-Sin claves funciona en **modo básico**: solo LaLiga y Segunda, sin lesiones y **sin recomendaciones**, porque falta la referencia de Pinnacle. Para el modo completo sigue el paso 4.
+Sin claves funciona en **modo básico**: solo LaLiga, sin lesiones y **sin recomendaciones**, porque falta la referencia de Pinnacle. Para el modo completo sigue el paso 4.
 
 ## 4. Claves de las APIs (secretos de GitHub)
 
@@ -83,7 +83,7 @@ En el repositorio: **Settings → Secrets and variables → Actions → New repo
 
 | Secreto | Dónde conseguirlo | Para qué |
 |---|---|---|
-| `API_FOOTBALL_KEY` | <https://dashboard.api-football.com> (regístrate y copia tu *API key*) | Copa, Supercopa, Champions, Europa y Conference; lesiones, alineaciones, árbitro, xG real y resultados rápidos |
+| `API_FOOTBALL_KEY` | <https://dashboard.api-football.com> (regístrate y copia tu *API key*) | Champions y Copa del Rey; lesiones, alineaciones, árbitro, xG real y resultados rápidos |
 | `ODDS_API_KEY` | <https://the-odds-api.com> (plan gratuito, tu clave llega por email) | Cuotas de Pinnacle (referencia y cierre para el CLV) y de Winamax **Francia** |
 
 Variables opcionales (**Settings → Secrets and variables → Actions → Variables**):
@@ -97,7 +97,7 @@ Variables opcionales (**Settings → Secrets and variables → Actions → Varia
 | football-data.co.uk | Sí, sin clave | — | Resultados, tiros, córners, tarjetas y cuotas históricas de Primera y Segunda. Se actualiza unas 2 veces por semana. No tiene xG. |
 | ClubElo | Sí, sin clave | — | ELO de clubes europeos (para partidos europeos). |
 | API-Football | 100 peticiones/día, **temporadas limitadas** (puede que no incluya la actual) | Pro ≈ 19 $/mes, 7.500/día | El pipeline gasta entre 30 y 80 peticiones al día. Si el plan gratuito no da la temporada actual, verás el error en *Ajustes → Estado del servidor*. |
-| The Odds API | 500 créditos/mes | desde ≈ 30 $/mes | Cada consulta cuesta 1 crédito por mercado. Con `h2h,totals` y LaLiga + Segunda se gastan unos 400–900 al mes según la jornada. Con 500 gratis te quedarás corto algunos meses: sube `ODDS_REFRESH_HOURS` a 24. |
+| The Odds API | 500 créditos/mes | desde ≈ 30 $/mes | Cada consulta cuesta 1 crédito por mercado. Con `h2h,totals` y LaLiga + Champions + Copa se gastan unos 400–900 al mes según la jornada. Con 500 gratis te quedarás corto algunos meses: sube `ODDS_REFRESH_HOURS` a 24. |
 
 **Winamax España no está en ninguna API legal que haya encontrado.** The Odds API solo tiene Winamax Francia (`winamax_fr`). Por eso la cuota buena la metes tú: a mano o con una captura (OCR en el propio móvil). No hay scraping de Winamax.
 
@@ -148,8 +148,8 @@ Además, la app te avisa en el propio móvil cuando la abres y se ha resuelto al
 
 - **Cuotas de Winamax ES automáticas**: no existe una vía legal; se meten a mano o con OCR.
 - **Alineaciones probables**: ninguna API fiable las da. La oficial llega 40–60 min antes.
-- **xG de Segunda**: casi no hay xG fiable; se usa el aproximado por tiros.
-- **Backtest de Copa, Europa, doble oportunidad y ambos marcan**: no hay cuotas históricas gratuitas, así que el backtest cubre solo 1X2, más/menos 2,5 y hándicap asiático de LaLiga y Segunda, con Bet365 en lugar de Winamax.
+- **Copa del Rey contra equipos modestos** (Primera RFEF o inferiores): no hay datos suficientes y la app no da predicción para esos partidos.
+- **Backtest de Copa, Champions, doble oportunidad y ambos marcan**: no hay cuotas históricas gratuitas, así que el backtest cubre solo 1X2, más/menos 2,5 y hándicap asiático de LaLiga, con Bet365 en lugar de Winamax.
 - **Cuota de cierre**: es la última foto antes del partido (GitHub ejecuta la tarea cada hora y a veces se retrasa), no la cuota exacta del pitido inicial.
 - **Importancia del partido y efecto de las bajas**: son heurísticas sencillas, no un modelo validado.
 - **GitHub** desactiva las tareas programadas de repositorios sin actividad durante 60 días. Como el pipeline hace *commits* de datos, no debería pasar, pero si se para, reactívala en *Actions*.

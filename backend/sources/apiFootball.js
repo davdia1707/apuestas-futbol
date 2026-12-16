@@ -6,12 +6,8 @@ const BASE = 'https://v3.football.api-sports.io';
 
 export const LEAGUES = [
   { id: 140, name: 'LaLiga', spanishOnly: false },
-  { id: 141, name: 'Segunda', spanishOnly: false },
-  { id: 143, name: 'Copa del Rey', spanishOnly: false },
-  { id: 556, name: 'Supercopa', spanishOnly: false, neutral: true },
   { id: 2, name: 'Champions League', spanishOnly: true },
-  { id: 3, name: 'Europa League', spanishOnly: true },
-  { id: 848, name: 'Conference League', spanishOnly: true },
+  { id: 143, name: 'Copa del Rey', spanishOnly: false },
 ];
 
 export class ApiFootball {
