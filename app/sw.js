@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión (app y últimos datos) y recibe notificaciones push.
-const VERSION = 'v2.0.0';
+const VERSION = 'v2.0.1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/engine.js', 'js/db.js', 'js/ui.js', 'js/charts.js', 'js/ocr.js', 'js/notify.js',
@@ -20,11 +20,11 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Datos: primero la red; si no hay conexión, la caché.
   if (url.pathname.includes('/data/')) {
-    e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION + '-data').then(c => c.put(url.pathname, copy)); return r; }).catch(() => caches.match(url.pathname, { ignoreSearch: true })));
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(r => { const copy = r.clone(); caches.open(VERSION + '-data').then(c => c.put(url.pathname, copy)); return r; }).catch(() => caches.match(url.pathname, { ignoreSearch: true })));
     return;
   }
   // App: primero la red (para recibir actualizaciones), si falla, la caché.
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
 
 self.addEventListener('push', e => {
