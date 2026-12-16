@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1216">
+  <meta name="description" content="Análisis de partidos de equipos españoles y seguimiento de apuestas de valor">
+  <title>Apuestas de valor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    (function () { try { var t = JSON.parse(localStorage.getItem('theme') || '"auto"'); if (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light'; } catch (e) {} })();
+  </script>
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Apuestas de valor</h1>
+    <span class="upd" id="upd"></span>
+    <button class="sec small" id="refresh" title="Actualizar">↻</button>
+  </header>
+  <main id="view"><div class="empty">Cargando…</div></main>
+  <nav class="tabs">
+    <a href="#/partidos" data-tab="partidos"><span class="ic">⚽</span>Partidos</a>
+    <a href="#/recomendadas" data-tab="recomendadas"><span class="ic">★</span>Recomendadas</a>
+    <a href="#/historial" data-tab="historial"><span class="ic">📊</span>Historial</a>
+    <a href="#/ajustes" data-tab="ajustes"><span class="ic">⚙</span>Ajustes</a>
+  </nav>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

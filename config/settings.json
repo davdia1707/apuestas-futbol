@@ -1,0 +1,8 @@
+{
+  "minProb": 0.65,
+  "minEV": 0.03,
+  "minOdds": 1.40,
+  "minConfidence": "media",
+  "marketBlend": 0.7,
+  "requireSharp": true
+}

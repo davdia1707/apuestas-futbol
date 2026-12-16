@@ -1,0 +1,57 @@
+name: Actualizar datos y publicar la app
+
+on:
+  schedule:
+    - cron: '17 * * * *'      # cada hora (GitHub puede retrasarlo unos minutos)
+  workflow_dispatch:           # botón "Run workflow" para lanzarlo a mano
+  push:
+    branches: [main]
+    paths: ['app/**', 'backend/**', 'config/**']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Caché de los CSV de football-data.co.uk
+        uses: actions/cache@v4
+        with:
+          path: backend/cache
+          key: fdcache-${{ github.run_id }}
+          restore-keys: fdcache-
+      - name: Instalar web-push (notificaciones)
+        run: npm install --no-save --no-audit --no-fund web-push@3.6.7
+      - name: Ejecutar pipeline
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          ODDS_MARKETS: ${{ vars.ODDS_MARKETS }}
+          ODDS_REFRESH_HOURS: ${{ vars.ODDS_REFRESH_HOURS }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+        run: node backend/pipeline.js
+      - name: Guardar datos en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/data backend/state/state.json
+          git diff --cached --quiet || git commit -m "Datos actualizados $(date -u +'%Y-%m-%d %H:%M')"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - uses: actions/deploy-pages@v4

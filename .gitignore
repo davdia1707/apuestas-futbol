@@ -1,0 +1,5 @@
+node_modules/
+backend/cache/
+backend/state/state-demo.json
+.env
+*.log
