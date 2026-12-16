@@ -15,7 +15,7 @@ const ALIASES = {
   'real sociedad': 'Sociedad', 'sociedad': 'Sociedad', 'real sociedad b': 'Sociedad B', 'sociedad b': 'Sociedad B',
   'espanyol': 'Espanol', 'espanol': 'Espanol', 'rayo vallecano': 'Vallecano', 'rayo': 'Vallecano',
   'alaves': 'Alaves', 'deportivo alaves': 'Alaves', 'deportivo la coruna': 'La Coruna', 'deportivo': 'La Coruna', 'la coruna': 'La Coruna', 'depor': 'La Coruna',
-  'sporting gijon': 'Sp Gijon', 'sporting': 'Sp Gijon', 'racing santander': 'Santander', 'racing': 'Santander',
+  'sporting gijon': 'Sp Gijon', 'sporting': 'Sp Gijon', 'racing santander': 'Santander', 'racing': 'Santander', 'real racing santander': 'Santander', 'real racing': 'Santander',
   'racing ferrol': 'Ferrol', 'cultural leonesa': 'Leonesa', 'leonesa': 'Leonesa', 'real oviedo': 'Oviedo',
   'real zaragoza': 'Zaragoza', 'real valladolid': 'Valladolid', 'real madrid': 'Real Madrid', 'barcelona': 'Barcelona', 'barca': 'Barcelona',
   'villarreal b': 'Villarreal B', 'barcelona b': 'Barcelona B', 'real madrid castilla': 'Real Madrid B',
@@ -36,11 +36,14 @@ export function canonicalTeam(name, known) {
   for (const c of CANONICAL) if (norm(c) === n) return c;
   if (known) {
     for (const k of known) if (norm(k) === n) return k;
-    // coincidencia aproximada por palabras
-    const words = new Set(n.split(' ').filter(w => w.length > 2));
+    // coincidencia aproximada por palabras distintivas ("Real Ávila" NO es "Real Madrid")
+    const GENERIC = new Set(['real', 'racing', 'sporting', 'atletico', 'deportivo', 'union', 'united', 'city', 'athletic', 'balompie', 'olimpic', 'olimpico', 'cultural', 'gimnastica']);
+    const words = new Set(n.split(' ').filter(w => w.length > 2 && !GENERIC.has(w)));
+    if (!words.size) return name;
     let best = null, bestScore = 0;
     for (const k of known) {
-      const kw = norm(k).split(' ').filter(w => w.length > 2);
+      const kw = norm(k).split(' ').filter(w => w.length > 2 && !GENERIC.has(w));
+      if (!kw.length) continue;
       const inter = kw.filter(w => words.has(w)).length;
       const sc = inter / Math.max(1, Math.max(kw.length, words.size));
       if (sc > bestScore) { bestScore = sc; best = k; }

@@ -31,6 +31,19 @@ export class OddsApi {
   }
 }
 
+// Resultados de los últimos 3 días (2 créditos por competición).
+OddsApi.prototype.scores = async function (sportKey) {
+  const url = new URL(`${BASE}/sports/${sportKey}/scores`);
+  url.searchParams.set('apiKey', this.key);
+  url.searchParams.set('daysFrom', '3');
+  const res = await fetch(url);
+  this.calls++;
+  this.remaining = res.headers.get('x-requests-remaining') ?? this.remaining;
+  if (res.status === 404 || res.status === 422) return [];
+  if (!res.ok) throw new Error(`The Odds API scores HTTP ${res.status} (${sportKey})`);
+  return await res.json();
+};
+
 // Convierte un evento de The Odds API a { bookmaker: { selKey: cuota } } con nuestras claves.
 export function eventToSelections(ev, canon) {
   const home = canon(ev.home_team), away = canon(ev.away_team);

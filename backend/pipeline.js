@@ -39,7 +39,18 @@ const readJson = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'
 const writeJson = (f, obj) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(obj)); };
 const log = (...a) => console.log('[pipeline]', ...a);
 
+// Claves locales en el archivo .env (nunca se sube a GitHub). En GitHub se usan los "secretos".
+function loadDotEnv() {
+  const f = path.join(ROOT, '.env');
+  if (!fs.existsSync(f)) return;
+  for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
 async function main() {
+  loadDotEnv();
   const now = Date.now();
   const state = readJson(STATE_FILE, {});
   for (const k of ['oddsSnapshots', 'openingOdds', 'oddsRefFetch', 'results', 'tracked', 'injuries', 'notified']) state[k] ||= {};
@@ -101,6 +112,42 @@ async function main() {
       sources.apiFootball = { ok: true, fixtures: fixtures.length };
     } catch (e) { warnings.push(`API-Football: ${e.message}`); sources.apiFootball = { ok: false, error: e.message }; }
   }
+  // Sin API-Football pero con The Odds API: los partidos salen de la propia lista de cuotas.
+  const ODDS_KEY_EARLY = process.env.ODDS_API_KEY;
+  if (!af && ODDS_KEY_EARLY && !DEMO) {
+    try {
+      const oa = new OddsApi(ODDS_KEY_EARLY, { markets: process.env.ODDS_MARKETS || 'h2h,totals' });
+      const refreshH = Number(process.env.ODDS_REFRESH_HOURS || 12);
+      state.oaEvents ||= {};
+      for (const [comp, sport] of Object.entries(SPORTS)) {
+        const cached = state.oaEvents[sport];
+        const soon = (cached?.list || []).some(f => f.kickoff > now && f.kickoff - now < 75 * 60000);
+        const age = now - (cached?.t || 0);
+        if (cached && age < refreshH * H && !(soon && age > 45 * 60000)) continue;
+        const events = await oa.odds(sport);
+        const list = [];
+        for (const ev of events) {
+          const e = eventToSelections(ev, n => canonicalTeam(n, known));
+          const spanish = strictSpanish(ev.home_team) || strictSpanish(ev.away_team);
+          if (comp === 'Champions League' && !spanish) continue;
+          if (e.kickoff > now + 8 * DAY) continue;
+          const id = `oa_${ev.id}`;
+          const name = n => strictSpanish(n) || (comp === 'Champions League' ? n : canon(n));
+          list.push({ id, source: 'oa', comp, kickoff: e.kickoff, home: name(ev.home_team), away: name(ev.away_team), homeName: ev.home_team, awayName: ev.away_team, neutral: false, knockout: comp !== 'LaLiga', final: false, sport, oaId: ev.id });
+          if (e.kickoff > now) {
+            state.oddsSnapshots[id] = { t: now, books: e.books };
+            if (!state.openingOdds[id]) state.openingOdds[id] = { t: now, books: e.books };
+          }
+        }
+        state.oaEvents[sport] = { t: now, list };
+        state.oddsRefFetch[sport] = now;
+      }
+      const nameFor = (comp, n) => strictSpanish(n) || (comp === 'Champions League' ? n : canon(n));
+      fixtures = Object.values(state.oaEvents).flatMap(x => x.list).map(f => ({ ...f, home: nameFor(f.comp, f.homeName), away: nameFor(f.comp, f.awayName) }));
+      sources.oddsApiFixtures = { ok: true, fixtures: fixtures.length, remaining: oa.remaining };
+      warnings.push('Sin API_FOOTBALL_KEY: hay partidos y cuotas, pero no lesiones, alineaciones ni árbitro.');
+    } catch (e) { warnings.push(`The Odds API (calendario): ${e.message}`); }
+  }
   if (!fixtures.length && !DEMO) {
     try {
       const up = await loadUpcomingFixtures(['SP1']);
@@ -131,7 +178,7 @@ async function main() {
     }
   }
   // Mantener los partidos publicados para resolverlos después
-  for (const f of fixtures) if (f.kickoff > now - 3 * DAY && !state.results[f.id]) state.tracked[f.id] = { kickoff: f.kickoff, home: f.home, away: f.away, comp: f.comp, source: f.source, afId: f.afId, div: f.div };
+  for (const f of fixtures) if (f.kickoff > now - 3 * DAY && !state.results[f.id]) state.tracked[f.id] = { kickoff: f.kickoff, home: f.home, away: f.away, comp: f.comp, source: f.source, afId: f.afId, div: f.div, sport: f.sport, oaId: f.oaId };
 
   const upcoming = fixtures.filter(f => f.kickoff > now - 2 * H && f.kickoff < now + 8 * DAY && !['FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD'].includes(f.status));
 
@@ -232,11 +279,30 @@ async function main() {
     }
     const snap = state.oddsSnapshots[f.id]?.books || {};
     const pin = snap.pinnacle || {}, wfr = snap.winamax_fr || {};
-    const confidence = pred ? confidenceLevel({
+    let confidence = pred ? confidenceLevel({
       homeWeight: mode === 'dc' ? model.dc.team[f.home].weight : 10, awayWeight: mode === 'dc' ? model.dc.team[f.away].weight : 10,
       questionable, eloOnly: mode === 'elo', lineupsKnown: !!state.lineups?.[f.id]?.ok,
     }) : null;
     const selections = [];
+    // Sin datos del modelo (p. ej. rival modesto en Copa): se usan solo las probabilidades de Pinnacle sin margen.
+    if (!pred && pin['1X2:H'] && pin['1X2:D'] && pin['1X2:A']) {
+      mode = 'market'; confidence = 'media';
+      const byMarket = new Map();
+      for (const k of Object.keys(pin)) { const info = selectionInfo(k); if (!info) continue; if (!byMarket.has(info.market)) byMarket.set(info.market, []); byMarket.get(info.market).push(k); }
+      const add = (k, p) => {
+        const ref = {};
+        if (wfr[k]) ref.wfr = wfr[k];
+        if (pin[k]) ref.pin = pin[k];
+        selections.push({ k, p: r4(p), pw: r4(p), pp: 0, pm: r4(p), ps: r4(p), ref });
+      };
+      for (const [market, keys] of byMarket) {
+        if (keys.length < 2 || market.startsWith('AH')) continue;
+        const dv = devig(keys.map(k => pin[k]));
+        keys.forEach((k, i) => add(k, dv[i]));
+      }
+      const s = devig([pin['1X2:H'], pin['1X2:D'], pin['1X2:A']]);
+      add('DC:1X', s[0] + s[1]); add('DC:X2', s[1] + s[2]); add('DC:12', s[0] + s[2]);
+    }
     if (pred) {
       const s1x2 = pin['1X2:H'] && pin['1X2:D'] && pin['1X2:A'] ? devig([pin['1X2:H'], pin['1X2:D'], pin['1X2:A']]) : null;
       const dcSharp = s1x2 ? { 'DC:1X': s1x2[0] + s1x2[1], 'DC:X2': s1x2[1] + s1x2[2], 'DC:12': s1x2[0] + s1x2[2] } : {};
@@ -264,7 +330,7 @@ async function main() {
       goals: pred ? { lh: r4(pred.goals.lh), la: r4(pred.goals.la) } : null,
       topScores: pred ? topScores(pred.matrix) : [],
       notes: pred?.notes || [],
-      reason: !pred ? 'Sin datos suficientes de uno de los equipos (no está en LaLiga/Segunda ni en ClubElo; pasa con equipos modestos en Copa).' : null,
+      reason: mode === 'market' ? 'No hay datos estadísticos de uno de los equipos (rival modesto): se usan las probabilidades de Pinnacle sin margen.' : !pred ? 'Sin datos suficientes de uno de los equipos (no está en LaLiga/Segunda ni en ClubElo; pasa con equipos modestos en Copa).' : null,
       selections,
       hasSharp: Object.keys(pin).length > 0, hasWinamaxFr: Object.keys(wfr).length > 0,
       oddsTime: state.oddsSnapshots[f.id]?.t || null,
@@ -305,6 +371,26 @@ async function main() {
           });
         }
       } catch (e) { warnings.push(`Resultados API-Football: ${e.message}`); }
+    }
+  }
+  // Resultados de Champions y Copa desde The Odds API (football-data.co.uk solo tiene la liga)
+  const oaPending = pendingIds.filter(([id, t]) => t.oaId && t.comp !== 'LaLiga' && !state.results[id]);
+  if (oaPending.length && process.env.ODDS_API_KEY) {
+    const oa = new OddsApi(process.env.ODDS_API_KEY);
+    for (const sport of new Set(oaPending.map(([, t]) => t.sport))) {
+      try {
+        const scores = await oa.scores(sport);
+        for (const [id, t] of oaPending.filter(([, t]) => t.sport === sport)) {
+          const s = scores.find(x => x.id === t.oaId);
+          if (!s?.completed || !s.scores) continue;
+          const g = n => Number(s.scores.find(x => x.name === n)?.score);
+          const hg = g(s.home_team), ag = g(s.away_team);
+          if (!Number.isFinite(hg) || !Number.isFinite(ag)) continue;
+          // En Copa puede incluir la prórroga: la app lo indica para que lo revises.
+          state.results[id] = { status: 'final', hg, ag, t: now, maybeExtraTime: t.comp === 'Copa del Rey' };
+          newlyResolved.push(id);
+        }
+      } catch (e) { warnings.push(`Resultados ${sport}: ${e.message}`); }
     }
   }
   for (const [id, t] of pendingIds) {

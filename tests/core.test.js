@@ -124,5 +124,9 @@ test('Nombres de equipos y OCR', () => {
   assert.equal(canonicalTeam('Atlético Madrid'), 'Ath Madrid');
   assert.equal(canonicalTeam('Athletic Club'), 'Ath Bilbao');
   assert.equal(canonicalTeam('Deportivo Alavés'), 'Alaves');
+  const known = new Set(['Real Madrid', 'Santander', 'La Coruna', 'Sociedad']);
+  assert.equal(canonicalTeam('Real Ávila', known), 'Real Ávila'); // no confundir con el Real Madrid
+  assert.equal(canonicalTeam('Real Racing Club de Santander', known), 'Santander');
+  assert.equal(canonicalTeam('Reus FC Reddis', known), 'Reus FC Reddis');
   assert.deepEqual(extractOdds('Real Madrid 1,45  Empate 4.60 Barcelona 6,25 75%'), [1.45, 4.6, 6.25]);
 });

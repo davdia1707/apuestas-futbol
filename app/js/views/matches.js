@@ -73,6 +73,7 @@ export function renderMatch(view, id) {
       ${f.venue ? `<div class="small muted">${esc(f.venue)}</div>` : ''}
       <div class="row wrap" style="margin-top:8px">${f.confidence ? confBadge(f.confidence) : ''}
         ${f.mode === 'elo' ? '<span class="badge warn">Solo ELO (rival fuera de LaLiga/Segunda)</span>' : ''}
+        ${f.mode === 'market' ? '<span class="badge warn">Sin datos del rival: probabilidades de Pinnacle</span>' : ''}
         ${f.hasSharp ? '<span class="badge info">Con referencia Pinnacle</span>' : '<span class="badge warn">Sin referencia Pinnacle</span>'}
         ${f.importance ? `<span class="badge">Importancia: ${esc(f.importance.level)}${f.importance.why ? ' · ' + esc(f.importance.why) : ''}</span>` : ''}</div>
       ${f.goals ? `<div class="grid2" style="margin-top:10px">

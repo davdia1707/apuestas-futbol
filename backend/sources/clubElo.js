@@ -5,8 +5,12 @@ import { norm } from '../../app/shared/teams.js';
 
 export async function loadClubElo(date = new Date()) {
   const d = date.toISOString().slice(0, 10);
-  const res = await fetch(`http://api.clubelo.com/${d}`);
-  if (!res.ok) throw new Error(`ClubElo HTTP ${res.status}`);
+  let res = null, lastErr = null;
+  for (const proto of ['https', 'http']) {
+    try { res = await fetch(`${proto}://api.clubelo.com/${d}`, { signal: AbortSignal.timeout(20000) }); if (res.ok) break; }
+    catch (e) { lastErr = e; res = null; }
+  }
+  if (!res?.ok) throw new Error(`ClubElo no responde (${lastErr?.message || res?.status})`);
   const rows = parseCsv(await res.text());
   return rows.map(r => ({ club: r.Club, country: r.Country, elo: Number(r.Elo) })).filter(r => r.elo > 0);
 }
