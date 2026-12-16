@@ -50,20 +50,34 @@ function card(f, isReco) {
 
 // ------------------------- Ficha del partido -------------------------
 let ocrMarket = '1X2';
-const MAIN = ['1X2', 'DC', 'OU:2.5'];
+let grp = 'res';
+let lastMatchId = null;
+const GROUPS = [
+  { id: 'res', name: '🏁 Resultado', test: m => ['1X2', 'DC', 'DNB'].includes(m.market) },
+  { id: 'goles', name: '⚽ Goles', test: m => /^(OU|BTTS|TG|WTN)/.test(m.market) },
+  { id: 'desc', name: '⏱️ Descanso', test: m => m.kind === 'ht' },
+  { id: 'cor', name: '🚩 Córners', test: m => m.kind === 'corners', weak: true },
+  { id: 'tar', name: '🟨 Tarjetas', test: m => m.kind === 'cards', weak: true },
+  { id: 'exa', name: '🎯 Exacto', test: m => m.market === 'CS' },
+];
 
 export function renderMatch(view, id) {
   const f = fixtureById(id);
   if (!f) { view.innerHTML = '<div class="empty"><div class="big">Partido no encontrado</div><a href="#/partidos">Volver</a></div>'; return; }
   const started = f.kickoff <= Date.now();
   const vals = state.odds[f.id]?.values || {};
-  const markets = allMarkets().filter(m => !m.market.startsWith('AH'));
-  const ahMarkets = allMarkets().filter(m => m.market.startsWith('AH')).filter(m => {
+  const has = m => m.selections.some(s => f.selections.some(x => x.k === s.key));
+  const groups = GROUPS.filter(g => allMarkets().some(m => g.test(m) && has(m)));
+  if (!groups.some(g => g.id === grp)) grp = 'res';
+  const G = GROUPS.find(g => g.id === grp);
+  const markets = allMarkets().filter(m => G.test(m) && has(m));
+  const ahMarkets = grp !== 'res' ? [] : allMarkets().filter(m => m.market.startsWith('AH')).filter(m => {
     const s = f.selections.find(x => x.k === m.selections[0].key);
     const p = s ? finalProb(s).prob : 0;
     return (p > 0.2 && p < 0.8) || m.selections.some(x => vals[x.key] || f.selections.find(y => y.k === x.key)?.ref?.wfr);
   });
-  const scrollY = window.scrollY;
+  const scrollY = lastMatchId === id ? window.scrollY : 0;
+  lastMatchId = id;
   const P = k => { const s = f.selections.find(x => x.k === k); return s ? finalProb(s).prob : null; };
   const x3 = [['1X2:H', f.homeName], ['1X2:D', 'Empate'], ['1X2:A', f.awayName]].map(([k, l]) => ({ k, l, p: P(k) }));
   const best = Math.max(...x3.map(x => x.p || 0));
@@ -76,7 +90,11 @@ export function renderMatch(view, id) {
       ${f.goals ? `<div class="x3" style="margin-top:6px">
         <div><div class="v" style="font-size:16px">${f.topScores?.[0]?.s ?? '—'}</div><div class="l">Resultado más probable</div></div>
         <div><div class="v" style="font-size:16px">${num(f.goals.lh + f.goals.la, 1)}</div><div class="l">Goles esperados</div></div>
-        <div><div class="v" style="font-size:16px">${{ alta: '●●●', media: '●●○', baja: '●○○' }[f.confidence] || '○○○'}</div><div class="l">Datos</div></div></div>`
+        <div><div class="v" style="font-size:16px">${{ alta: '●●●', media: '●●○', baja: '●○○' }[f.confidence] || '○○○'}</div><div class="l">Datos</div></div></div>
+        ${f.corners || f.cards ? `<div class="x3" style="margin-top:6px">
+        <div><div class="v" style="font-size:16px">${f.corners ? num(f.corners.lh + f.corners.la, 1) : '—'}</div><div class="l">🚩 Córners</div></div>
+        <div><div class="v" style="font-size:16px">${f.cards ? num(f.cards.lh + f.cards.la, 1) : '—'}</div><div class="l">🟨 Tarjetas</div></div>
+        <div><div class="v" style="font-size:16px">${P('HTOU:0.5:O') != null ? Math.round(P('HTOU:0.5:O') * 100) + '%' : '—'}</div><div class="l">Gol 1.ª parte</div></div></div>` : ''}`
         : `<div class="small muted" style="margin-top:8px;text-align:center">${f.mode === 'market' ? 'Rival sin datos: probabilidades de Pinnacle' : 'Sin datos suficientes'}</div>`}
       ${f.rotation?.home || f.rotation?.away ? `<div class="small" style="margin-top:8px">🔄 Puede rotar: ${[f.rotation.home && esc(f.homeName), f.rotation.away && esc(f.awayName)].filter(Boolean).join(' y ')}</div>` : ''}
     </div>
@@ -86,10 +104,11 @@ export function renderMatch(view, id) {
         <label class="btn sec small">📷 Captura<input type="file" accept="image/*" id="ocrFile" hidden></label></div>
       <div class="row small muted" style="margin-top:6px"><span>Leer:</span><select id="ocrMarket" style="flex:1">${[...markets, ...ahMarkets].map(m => `<option value="${esc(m.market)}" ${m.market === ocrMarket ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></div>
       <div id="ocrStatus" class="small muted"></div>
-      <div class="mrow h"><span>Apuesta</span><span>Prob.</span><span>Mínima</span><span>Winamax</span></div>
-      ${markets.filter(m => MAIN.includes(m.market)).map(m => marketTable(f, m, vals)).join('')}
-      <details><summary class="small">Más apuestas</summary>${markets.filter(m => !MAIN.includes(m.market)).map(m => marketTable(f, m, vals)).join('')}${ahMarkets.map(m => marketTable(f, m, vals)).join('')}</details>
-      <div class="tiny muted">Escribe la cuota de Winamax para ver si tiene valor. «Mínima» = cuota a partir de la cual merece la pena.</div>
+      <div class="chips wrap" style="margin-top:10px">${groups.map(g => `<button class="chip ${g.id === grp ? 'on' : ''}" data-grp="${g.id}">${g.name}</button>`).join('')}</div>
+      ${G.weak ? '<div class="small muted" style="margin-bottom:4px">📉 Solo estimación de la app (fiabilidad baja)</div>' : ''}
+      ${grp === 'exa' ? scoreGrid(f) : `<div class="mrow h"><span>Apuesta</span><span>Prob.</span><span>Mínima</span><span>Winamax</span></div>
+      ${markets.map(m => marketTable(f, m, vals)).join('')}
+      ${ahMarkets.length ? `<details><summary class="small">Hándicap</summary>${ahMarkets.map(m => marketTable(f, m, vals)).join('')}</details>` : ''}`}
     </div>` : ''}
 
     ${formBlock(f)}
@@ -107,6 +126,7 @@ export function renderMatch(view, id) {
       renderMatch(view, id);
     };
   });
+  view.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => { grp = b.dataset.grp; const m = allMarkets().find(x => GROUPS.find(g => g.id === grp).test(x)); if (m) ocrMarket = m.market; renderMatch(view, id); });
   const sel = view.querySelector('#ocrMarket');
   if (sel) sel.onchange = () => { ocrMarket = sel.value; };
   const file = view.querySelector('#ocrFile');
@@ -143,6 +163,22 @@ function marketTable(f, m, vals) {
       <input class="odds" inputmode="decimal" data-k="${esc(s.k)}" value="${v ? String(v).replace('.', ',') : ''}" placeholder="${s.ref?.wfr ? num(s.ref.wfr) : '—'}">${res}</div>`;
   }).join('');
   return `<div class="mk-title">${esc(m.label)}</div>${rows}`;
+}
+
+// Resultado exacto: cuadrícula con la probabilidad de cada marcador.
+function scoreGrid(f) {
+  const P = k => { const s = f.selections.find(x => x.k === k); return s ? finalProb(s).prob : 0; };
+  const max = Math.max(...[0, 1, 2, 3].flatMap(h => [0, 1, 2, 3].map(a => P(`CS:${h}-${a}`))));
+  let html = `<div style="display:grid;grid-template-columns:auto repeat(4,1fr);gap:4px;margin-top:6px;text-align:center;font-size:12px">
+    <div></div>${[0, 1, 2, 3].map(a => `<div class="muted">${esc(f.awayName.slice(0, 10))} ${a}</div>`).join('')}`;
+  for (let h = 0; h <= 3; h++) {
+    html += `<div class="muted" style="text-align:right;align-self:center">${esc(f.homeName.slice(0, 10))} ${h}</div>`;
+    for (let a = 0; a <= 3; a++) {
+      const p = P(`CS:${h}-${a}`);
+      html += `<div style="border-radius:8px;padding:7px 2px;background:color-mix(in srgb, var(--accent) ${Math.round(8 + 60 * p / max)}%, var(--bg3))"><b>${Math.round(p * 100)}%</b><div class="tiny">${num(1 / Math.max(p, 0.001), 1)}</div></div>`;
+    }
+  }
+  return html + '</div><div class="tiny muted" style="margin-top:6px">Debajo de cada % va la cuota mínima.</div>';
 }
 
 function avg(list, k) { const v = list.map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }

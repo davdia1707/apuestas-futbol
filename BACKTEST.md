@@ -1,6 +1,6 @@
 # Resultados del backtest (2023/24, 2024/25, 2025/26)
 
-Generado: 2026-12-16T16:26:05.060Z. Competición: LaLiga (Segunda solo se usa para entrenar el modelo). Mercados: 1X2, Más/menos 2,5, Hándicap asiático (línea principal).
+Generado: 2026-12-16T18:10:34.465Z. Competición: LaLiga (Segunda solo se usa para entrenar el modelo). Mercados: 1X2, Más/menos 2,5, Hándicap asiático (línea principal).
 Cuotas de apuesta: Bet365 (cuotas de apertura de football-data.co.uk) como sustituto de Winamax. Bankroll inicial: 1000 €.
 Criterios: prob. ≥ 65.0 %, EV ≥ 3.0 %, cuota ≥ 1.4, confianza ≥ media, ¼ Kelly con máx. 3 %, una apuesta por partido.
 

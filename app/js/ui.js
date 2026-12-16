@@ -58,6 +58,20 @@ export function friendly(fx, key) {
   if (p[0] === 'OU') return `${p[2] === 'O' ? 'Más' : 'Menos'} de ${line(Number(p[1]))} goles`;
   if (p[0] === 'BTTS') return p[1] === 'Y' ? 'Marcan los dos' : 'No marcan los dos';
   if (p[0] === 'AH') { const l = Number(p[1]); return `${p[2] === 'H' ? H : A} ${l > 0 ? '+' : l < 0 ? '−' : ''}${line(l)} (hándicap)`; }
+  const T = s => (s === 'H' ? H : A);
+  const ou = (o, l, what) => `${o === 'O' ? 'Más' : 'Menos'} de ${line(Number(l))} ${what}`;
+  if (p[0] === 'DNB') return `Gana ${T(p[1])} (empate devuelve)`;
+  if (p[0] === 'TG') return p[2] === '0.5' ? (p[3] === 'O' ? `Marca ${T(p[1])}` : `${T(p[1])} no marca`) : `${T(p[1])}: ${ou(p[3], p[2], 'goles')}`;
+  if (p[0] === 'WTN') return `Gana ${T(p[1])} sin recibir gol`;
+  if (p[0] === 'CS') return `Resultado ${p[1]}`;
+  if (p[0] === 'HT1X2') return p[1] === 'D' ? 'Empate al descanso' : `Gana ${T(p[1])} al descanso`;
+  if (p[0] === 'HTOU') return p[1] === '0.5' ? (p[2] === 'O' ? 'Gol en la 1.ª parte' : 'Sin goles en la 1.ª parte') : `1.ª parte: ${ou(p[2], p[1], 'goles')}`;
+  if (p[0] === 'CO') return ou(p[2], p[1], 'córners');
+  if (p[0] === 'COT') return `${T(p[1])}: ${ou(p[3], p[2], 'córners')}`;
+  if (p[0] === 'CO1X2') return p[1] === 'D' ? 'Mismos córners' : `Más córners ${T(p[1])}`;
+  if (p[0] === 'CA') return ou(p[2], p[1], 'tarjetas');
+  if (p[0] === 'CAT') return `${T(p[1])}: ${ou(p[3], p[2], 'tarjetas')}`;
+  if (p[0] === 'CA1X2') return p[1] === 'D' ? 'Mismas tarjetas' : `Más tarjetas ${T(p[1])}`;
   return key;
 }
 

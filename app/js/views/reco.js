@@ -3,6 +3,11 @@ import { state, recommendations, referenceCandidates, limits, currentBankroll, u
 import { esc, num, eur, fmtDate, toast, friendly, valueTag, ring, compIcon } from '../ui.js';
 
 let showAll = false;
+let cat = 'todas';
+const CATS = [
+  ['todas', 'Todas'], ['res', '🏁 Resultado'], ['goles', '⚽ Goles'], ['desc', '⏱️ Descanso'], ['cor', '🚩 Córners'], ['tar', '🟨 Tarjetas'],
+];
+const catOf = k => /^(1X2|DC|DNB)/.test(k) ? 'res' : /^(OU|BTTS|TG|WTN)/.test(k) ? 'goles' : /^HT/.test(k) ? 'desc' : /^CO/.test(k) ? 'cor' : /^CA/.test(k) ? 'tar' : 'otros';
 
 export function renderReco(view) {
   const { top } = recommendations();
@@ -19,10 +24,12 @@ export function renderReco(view) {
     ${picks.length ? picks.map(valueCard).join('') : `<div class="card hero"><div class="e">😴</div><div class="t">Hoy no hay ninguna</div><div class="s">Mira abajo las más probables</div></div>`}
 
     <div class="sec-title">🎯 Más probables <span class="cnt">${likely.length}</span></div>
+    <div class="chips wrap">${CATS.map(([id, l]) => `<button class="chip ${cat === id ? 'on' : ''}" data-cat="${id}">${l}</button>`).join('')}</div>
     <div class="card list">${shown.length ? shown.map(likelyRow).join('') : '<div class="small muted">No hay partidos próximos.</div>'}
       ${likely.length > 8 ? `<button class="more" id="more">${showAll ? 'Ver menos' : `Ver las ${likely.length}`}</button>` : ''}</div>`;
 
   view.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; renderReco(view); });
+  view.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; showAll = false; renderReco(view); });
   view.querySelectorAll('[data-placed]').forEach(b => b.onclick = async () => {
     const bet = state.bets.find(x => x.id === b.dataset.placed);
     if (!bet) return;
@@ -57,10 +64,17 @@ function likelyRows() {
   const rows = [];
   for (const fx of state.fixtures) {
     if (fx.kickoff <= Date.now()) continue;
-    for (const s of fx.selections || []) {
-      if (s.k.startsWith('AH')) continue;
-      const fp = finalProb(s);
-      if (fp.prob < minP) continue;
+    const perMatch = {};
+    const sels = (fx.selections || []).filter(s => !/^(AH|CS)/.test(s.k) && (cat === 'todas' || catOf(s.k) === cat))
+      .map(s => ({ s, fp: finalProb(s) }))
+      // Fuera las obvias (≥ 93 %): ninguna casa las paga a una cuota que merezca la pena.
+      .filter(x => x.fp.prob >= minP && x.fp.prob < 0.93)
+      .sort((a, b) => (!!(b.s.ref?.wfr) - !!(a.s.ref?.wfr)) || (b.fp.prob - a.fp.prob));
+    for (const { s, fp } of sels) {
+      // Como mucho 1 por tipo y partido (la más probable), para que la lista sea variada.
+      const c = catOf(s.k);
+      if (perMatch[c]) continue;
+      perMatch[c] = true;
       const es = state.odds[fx.id]?.values?.[s.k];
       const odds = es || s.ref?.wfr || null;
       rows.push({ fx, s, prob: fp.prob, odds, es: !!es, ev: odds ? fp.pw * odds + fp.pp - 1 : null });
@@ -75,6 +89,6 @@ function likelyRow(r) {
     ${ring(r.prob, 'sm')}
     <div class="sp"><div class="what" style="font-size:14.5px">${esc(friendly(r.fx, r.s.k))}</div>
       <div class="who">${compIcon(r.fx.comp)} ${esc(r.fx.homeName)} - ${esc(r.fx.awayName)} · ${fmtDate(r.fx.kickoff)}</div></div>
-    <div class="odd"><div class="o" style="font-size:16px">${r.odds ? num(r.odds) : '—'}</div>${valueTag(r.ev, state.settings.minEV, false)}</div>
+    <div class="odd">${r.odds ? `<div class="o" style="font-size:16px">${num(r.odds)}</div>${valueTag(r.ev, state.settings.minEV, false)}` : `<div class="src">desde</div><div class="o" style="font-size:16px;color:var(--muted)">${num(1 / r.prob)}</div>`}</div>
   </a>`;
 }

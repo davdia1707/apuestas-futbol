@@ -150,6 +150,33 @@ test('combinadas automáticas por nivel de riesgo', async () => {
   assert.equal(comboStake({ ev: 0.5, odds: 3 }, 500), 5); // tope del 1 %
 });
 
+test('mercados nuevos: córners, tarjetas, descanso y goles por equipo', async () => {
+  const { settleSelection, selectionProbs } = await import('../app/shared/markets.js');
+  const { fitCounts, predictCounts, countMatrix, nbPmf, fitGoalsToMarket } = await import('../app/shared/counts.js');
+  const stats = { hc: 6, ac: 5, hy: 2, ay: 3, hr: 1, ar: 0, hthg: 1, htag: 0 };
+  assert.equal(settleSelection('CO:10.5:O', 2, 1, stats).w, 1);
+  assert.equal(settleSelection('CA:5.5:O', 2, 1, stats).w, 1); // 2+3 amarillas + 1 roja = 6
+  assert.equal(settleSelection('HT1X2:H', 2, 1, stats).w, 1);
+  assert.equal(settleSelection('CO:10.5:O', 2, 1, null), null); // sin datos: pendiente
+  assert.equal(settleSelection('DNB:A', 1, 1).p, 1);
+  assert.equal(settleSelection('TG:H:1.5:O', 2, 1).w, 1);
+  assert.equal(settleSelection('WTN:H', 2, 1).w, 0);
+  // La binomial negativa suma 1 y tiene la media correcta
+  let s = 0, mean = 0; for (let k = 0; k < 60; k++) { const p = nbPmf(k, 5, 1.4); s += p; mean += k * p; }
+  assert.ok(Math.abs(s - 1) < 1e-6 && Math.abs(mean - 5) < 1e-3);
+  const cm = countMatrix(5, 4, 1.3);
+  const pr = selectionProbs(cm, 'corners');
+  assert.ok(Math.abs(pr['CO:9.5:O'].prob + pr['CO:9.5:U'].prob - 1) < 1e-9);
+  // Un equipo que siempre saca más córners sale con más esperados
+  const day = 86400000, ms = [];
+  for (let i = 0; i < 400; i++) { const t = ['A', 'B', 'C', 'D']; const h = t[i % 4], a = t[(i + 1 + (i >> 2) % 3) % 4]; if (h === a) continue; ms.push({ date: i * day, home: h, away: a, hc: h === 'A' ? 9 : 4, ac: a === 'A' ? 8 : 4 }); }
+  const fm = fitCounts(ms, m => m.hc, m => m.ac, 401 * day, { xi: 0 });
+  assert.ok(predictCounts(fm, 'A', 'B').lh > predictCounts(fm, 'B', 'A').lh);
+  // Ajuste de goles al mercado
+  const g = fitGoalsToMarket({ pH: 0.6, pA: 0.15, pO25: 0.55 });
+  assert.ok(g.lh > g.la && g.err < 1e-3);
+});
+
 test('nombres de equipos de Copa y OCR', () => {
   const known = new Set(['Real Madrid', 'Santander', 'La Coruna', 'Sociedad']);
   assert.equal(canonicalTeam('Real Ávila', known), 'Real Ávila'); // no confundir con el Real Madrid

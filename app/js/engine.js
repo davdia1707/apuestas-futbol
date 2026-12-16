@@ -237,7 +237,8 @@ export async function resolvePending() {
     if (!r) continue;
     if (r.status === 'void') { b.status = 'nula'; b.w = 0; b.l = 0; }
     else {
-      const o = settleSelection(b.selKey, r.hg, r.ag);
+      const o = settleSelection(b.selKey, r.hg, r.ag, r.stats);
+      if (!o) continue; // faltan córners/tarjetas/descanso: sigue pendiente (o márcala a mano)
       b.status = outcomeStatus(o); b.w = o.w; b.l = o.l; b.result = `${r.hg}-${r.ag}`;
     }
     b.closingOdds = r.closing?.pinnacle?.[b.selKey] ?? null;
@@ -254,7 +255,7 @@ export async function resolvePending() {
     const r = state.results[ev.fixtureId];
     if (!r) continue;
     if (r.status === 'void') { ev.status = 'nula'; ev.unitProfit = 0; }
-    else { const o = settleSelection(ev.selKey, r.hg, r.ag); ev.status = outcomeStatus(o); ev.unitProfit = profitFor(o, ev.odds, 1); }
+    else { const o = settleSelection(ev.selKey, r.hg, r.ag, r.stats); if (!o) continue; ev.status = outcomeStatus(o); ev.unitProfit = profitFor(o, ev.odds, 1); }
     await db.put('evals', ev);
   }
   return resolved;
@@ -266,7 +267,8 @@ async function resolveCombo(b) {
     const r = state.results[leg.fixtureId];
     if (!r) return false;
     if (r.status === 'void') continue;
-    const o = settleSelection(leg.selKey, r.hg, r.ag);
+    const o = settleSelection(leg.selKey, r.hg, r.ag, r.stats);
+    if (!o) return false;
     ret *= o.w * leg.odds + (1 - o.w - o.l) * 1;
   }
   b.ret = ret;

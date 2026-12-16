@@ -18,6 +18,7 @@ import { loadClubElo, findElo } from './sources/clubElo.js';
 import { runElo, applyContext, confidenceLevel, ELO_OPTS } from '../app/shared/model.js';
 import { scoreMatrix } from '../app/shared/poisson.js';
 import { selectionProbs, selectionInfo } from '../app/shared/markets.js';
+import { fitCounts, predictCounts, countMatrix, fitGoalsToMarket } from '../app/shared/counts.js';
 import { devig } from '../app/shared/odds.js';
 import { DEFAULT_SETTINGS, evaluateSelection } from '../app/shared/criteria.js';
 import { blendedSelection } from '../app/shared/blend.js';
@@ -76,6 +77,12 @@ async function main() {
   const model = buildModel(hist, elo, now);
   if (!model) throw new Error('No hay datos suficientes para ajustar el modelo');
   log(`Modelo ajustado con ${model.dc.nMatches} partidos (casa ×${model.dc.home.toFixed(2)}, rho ${model.dc.rho})`);
+  // Córners y tarjetas (amarillas + rojas) por equipo, y qué parte de los goles llega antes del descanso.
+  const cornersModel = fitCounts(hist, m => m.hc, m => m.ac, now, { prior: 60 }); // prior alto: validado en backend/validate-counts.js
+  const cardsModel = fitCounts(hist, m => (m.hy == null ? null : m.hy + (m.hr || 0)), m => (m.ay == null ? null : m.ay + (m.ar || 0)), now, { prior: 80 });
+  const htRows = hist.filter(m => m.hthg != null && m.hg != null && now - m.date < 1095 * DAY);
+  const htShare = htRows.length > 100 ? htRows.reduce((s, m) => s + m.hthg + m.htag, 0) / Math.max(1, htRows.reduce((s, m) => s + m.hg + m.ag, 0)) : 0.44;
+  log(`Córners: media ${cornersModel ? (cornersModel.muH + cornersModel.muA).toFixed(1) : '—'} · Tarjetas: media ${cardsModel ? (cardsModel.muH + cardsModel.muA).toFixed(1) : '—'} · Goles antes del descanso: ${(htShare * 100).toFixed(0)} %`);
 
   // ---------- 2. Calendario ----------
   const AF_KEY = process.env.API_FOOTBALL_KEY;
@@ -284,6 +291,24 @@ async function main() {
       questionable, eloOnly: mode === 'elo', lineupsKnown: !!state.lineups?.[f.id]?.ok,
     }) : null;
     const selections = [];
+    const pushSel = (k, p, sharp) => {
+      const fin = blendedSelection(p, sharp, settings.marketBlend);
+      const ref = {};
+      if (wfr[k]) ref.wfr = wfr[k];
+      if (pin[k]) ref.pin = pin[k];
+      if (f.refOdds) { const r = fdRefOdds(f.refOdds, k); if (r.b365) ref.b365 = r.b365; if (r.avg) ref.avg = r.avg; }
+      selections.push({ k, p: r4(fin.prob), pw: r4(fin.pw), pp: r4(p.pp || 0), pm: r4(p.prob), ps: sharp != null ? r4(sharp) : null, ref });
+    };
+    // Goles esperados que encajan con Pinnacle (1X2 y más/menos 2,5): de ahí salen las probabilidades
+    // "de mercado" de todos los mercados de goles que Pinnacle no publica en la fuente.
+    const s1x2 = pin['1X2:H'] && pin['1X2:D'] && pin['1X2:A'] ? devig([pin['1X2:H'], pin['1X2:D'], pin['1X2:A']]) : null;
+    let mkt = null, mktProbs = null;
+    if (s1x2) {
+      const o = groupOdds(pin, 'OU:2.5');
+      const pO25 = o.keys.length === 2 ? devig(o.keys.map(x => pin[x]))[o.keys.indexOf('OU:2.5:O')] : null;
+      mkt = fitGoalsToMarket({ pH: s1x2[0], pA: s1x2[2], pO25 }, model.dc.rho, pred?.goals || undefined);
+      mktProbs = selectionProbs(scoreMatrix(mkt.lh, mkt.la, model.dc.rho));
+    }
     // Sin datos del modelo (p. ej. rival modesto en Copa): se usan solo las probabilidades de Pinnacle sin margen.
     if (!pred && pin['1X2:H'] && pin['1X2:D'] && pin['1X2:A']) {
       mode = 'market'; confidence = 'media';
@@ -302,22 +327,33 @@ async function main() {
       }
       const s = devig([pin['1X2:H'], pin['1X2:D'], pin['1X2:A']]);
       add('DC:1X', s[0] + s[1]); add('DC:X2', s[1] + s[2]); add('DC:12', s[0] + s[2]);
+      // Resto de mercados de goles y descanso, sacados de los goles esperados que encajan con Pinnacle.
+      const done = new Set(selections.map(x => x.k));
+      for (const [k, p] of Object.entries(mktProbs)) if (!done.has(k) && !k.startsWith('AH')) pushSel(k, p, p.prob);
+      const ht = selectionProbs(scoreMatrix(mkt.lh * htShare, mkt.la * htShare, 0), 'ht');
+      for (const [k, p] of Object.entries(ht)) pushSel(k, p, p.prob);
     }
     if (pred) {
-      const s1x2 = pin['1X2:H'] && pin['1X2:D'] && pin['1X2:A'] ? devig([pin['1X2:H'], pin['1X2:D'], pin['1X2:A']]) : null;
       const dcSharp = s1x2 ? { 'DC:1X': s1x2[0] + s1x2[1], 'DC:X2': s1x2[1] + s1x2[2], 'DC:12': s1x2[0] + s1x2[2] } : {};
       for (const [k, p] of Object.entries(pred.probs)) {
         const info = selectionInfo(k);
         const mk = groupOdds(pin, info.market);
         const idx = mk.keys.indexOf(k);
-        const sharp = mk.keys.length >= 2 && idx >= 0 ? devig(mk.keys.map(x => pin[x]))[idx] : (dcSharp[k] ?? null);
-        const fin = blendedSelection(p, sharp, settings.marketBlend);
-        const ref = {};
-        if (wfr[k]) ref.wfr = wfr[k];
-        if (pin[k]) ref.pin = pin[k];
-        if (f.refOdds) { const r = fdRefOdds(f.refOdds, k); if (r.b365) ref.b365 = r.b365; if (r.avg) ref.avg = r.avg; }
-        selections.push({ k, p: r4(fin.prob), pw: r4(fin.pw), pp: r4(p.pp), pm: r4(p.prob), ps: sharp != null ? r4(sharp) : null, ref });
+        const sharp = mk.keys.length >= 2 && idx >= 0 ? devig(mk.keys.map(x => pin[x]))[idx] : (dcSharp[k] ?? mktProbs?.[k]?.prob ?? null);
+        pushSel(k, p, sharp);
       }
+      // Descanso
+      const htM = selectionProbs(scoreMatrix(pred.goals.lh * htShare, pred.goals.la * htShare, 0), 'ht');
+      const htS = mkt ? selectionProbs(scoreMatrix(mkt.lh * htShare, mkt.la * htShare, 0), 'ht') : {};
+      for (const [k, p] of Object.entries(htM)) pushSel(k, p, htS[k]?.prob ?? null);
+    }
+    // Córners y tarjetas (solo modelo: no hay cuotas de referencia gratuitas para estos mercados)
+    const cor = predictCounts(cornersModel, f.home, f.away), car = predictCounts(cardsModel, f.home, f.away);
+    if (cor) for (const [k, p] of Object.entries(selectionProbs(countMatrix(cor.lh, cor.la, cor.phi, 25), 'corners'))) pushSel(k, p, null);
+    if (car) {
+      // En eliminatorias y partidos importantes suele haber algo más de tarjetas.
+      const bump = f.knockout ? 1.06 : 1;
+      for (const [k, p] of Object.entries(selectionProbs(countMatrix(car.lh * bump, car.la * bump, car.phi, 15), 'cards'))) pushSel(k, p, null);
     }
     const table = f.div ? tables[f.div] : (f.comp === 'LaLiga' ? tables.SP1 : f.comp === 'Segunda' ? tables.SP2 : []);
     const shotXg = model.dc.shotXg;
@@ -328,6 +364,8 @@ async function main() {
       home: f.home, away: f.away, homeName: displayName(f.home), awayName: displayName(f.away),
       mode, confidence, eloInfo,
       goals: pred ? { lh: r4(pred.goals.lh), la: r4(pred.goals.la) } : null,
+      corners: cor ? { lh: r4(cor.lh), la: r4(cor.la) } : null,
+      cards: car ? { lh: r4(car.lh), la: r4(car.la) } : null,
       topScores: pred ? topScores(pred.matrix) : [],
       notes: pred?.notes || [],
       reason: mode === 'market' ? 'No hay datos estadísticos de uno de los equipos (rival modesto): se usan las probabilidades de Pinnacle sin margen.' : !pred ? 'Sin datos suficientes de uno de los equipos (no está en LaLiga/Segunda ni en ClubElo; pasa con equipos modestos en Copa).' : null,
@@ -387,7 +425,7 @@ async function main() {
           const hg = g(s.home_team), ag = g(s.away_team);
           if (!Number.isFinite(hg) || !Number.isFinite(ag)) continue;
           // En Copa puede incluir la prórroga: la app lo indica para que lo revises.
-          state.results[id] = { status: 'final', hg, ag, t: now, maybeExtraTime: t.comp === 'Copa del Rey' };
+          state.results[id] = { status: 'final', hg, ag, t: now, maybeExtraTime: t.comp === 'Copa del Rey', home: t.home, away: t.away, kickoff: t.kickoff };
           newlyResolved.push(id);
         }
       } catch (e) { warnings.push(`Resultados ${sport}: ${e.message}`); }
@@ -396,8 +434,14 @@ async function main() {
   for (const [id, t] of pendingIds) {
     if (state.results[id] || t.afId) continue;
     const m = hist.find(h => h.home === t.home && h.away === t.away && Math.abs(h.date - t.kickoff) < 2 * DAY && h.hg != null);
-    if (m) { state.results[id] = { status: 'final', hg: m.hg, ag: m.ag, t: now }; newlyResolved.push(id); }
+    if (m) { state.results[id] = { status: 'final', hg: m.hg, ag: m.ag, t: now, home: t.home, away: t.away, kickoff: t.kickoff, stats: statsOf(m) }; newlyResolved.push(id); }
     else if (now - t.kickoff > 5 * DAY) warnings.push(`Sin resultado todavía para ${t.home}-${t.away}`);
+  }
+  // Córners, tarjetas y descanso para resultados que llegaron sin ellos (p. ej. desde The Odds API)
+  for (const r of Object.values(state.results)) {
+    if (r.status !== 'final' || r.stats || !r.home) continue;
+    const m = hist.find(h => h.home === r.home && h.away === r.away && Math.abs(h.date - r.kickoff) < 2 * DAY && h.hg != null);
+    if (m) r.stats = statsOf(m);
   }
   // cuota de cierre = última foto tomada antes del inicio
   for (const id of newlyResolved) {
@@ -451,6 +495,8 @@ async function main() {
 }
 
 function r4(x) { return x == null ? null : Math.round(x * 10000) / 10000; }
+
+function statsOf(m) { return { hc: m.hc, ac: m.ac, hy: m.hy, ay: m.ay, hr: m.hr, ar: m.ar, hthg: m.hthg, htag: m.htag }; }
 
 function groupOdds(book, market) {
   const keys = Object.keys(book).filter(k => selectionInfo(k)?.market === market && book[k] > 1);

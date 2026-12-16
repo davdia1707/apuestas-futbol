@@ -1,10 +1,10 @@
 // Service worker: funciona sin conexión (app y últimos datos) y recibe notificaciones push.
-const VERSION = 'v2.0.1';
+const VERSION = 'v2.1.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/engine.js', 'js/db.js', 'js/ui.js', 'js/charts.js', 'js/ocr.js', 'js/notify.js',
   'js/views/matches.js', 'js/views/reco.js', 'js/views/history.js', 'js/views/settings.js', 'js/views/combos.js', 'js/views/help.js',
-  'shared/poisson.js', 'shared/markets.js', 'shared/odds.js', 'shared/model.js', 'shared/criteria.js', 'shared/stats.js', 'shared/teams.js', 'shared/blend.js', 'shared/combos.js',
+  'shared/poisson.js', 'shared/markets.js', 'shared/odds.js', 'shared/model.js', 'shared/criteria.js', 'shared/stats.js', 'shared/teams.js', 'shared/blend.js', 'shared/combos.js', 'shared/counts.js',
 ];
 
 self.addEventListener('install', e => {

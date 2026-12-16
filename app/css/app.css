@@ -161,3 +161,5 @@ html, body { overflow-x: hidden; }
 .gl .ex { margin-top: 6px; background: var(--bg3); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--text); }
 header.top a.help { color: var(--muted); text-decoration: none; font-weight: 800; font-size: 15px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; }
 .more { display: block; text-align: center; padding: 10px; font-weight: 600; font-size: 13.5px; color: var(--accent2); background: none; width: 100%; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chips.wrap .chip { padding: 6px 10px; font-size: 12.5px; }

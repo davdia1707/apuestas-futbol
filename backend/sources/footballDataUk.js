@@ -54,7 +54,7 @@ export function rowToMatch(r, season) {
     id: `${r.Div}_${r.Date}_${r.HomeTeam}_${r.AwayTeam}`,
     div: r.Div, season, date: parseDate(r.Date, r.Time),
     home: r.HomeTeam, away: r.AwayTeam,
-    hg: num(r.FTHG), ag: num(r.FTAG),
+    hg: num(r.FTHG), ag: num(r.FTAG), hthg: num(r.HTHG), htag: num(r.HTAG),
     hs: num(r.HS), as: num(r.AS), hst: num(r.HST), ast: num(r.AST),
     hc: num(r.HC), ac: num(r.AC), hy: num(r.HY), ay: num(r.AY), hr: num(r.HR), ar: num(r.AR),
     hf: num(r.HF), af: num(r.AF),
